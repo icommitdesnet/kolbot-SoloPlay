@@ -753,6 +753,7 @@ const SharingIsCaring = (function () {
 
   /**
    * Write our file if something changed
+   * @returns {number} how many pickit lines our wish list has
    */
   const publish = function () {
     Array.from(reserved.keys()).forEach(function (gid) {
@@ -774,10 +775,12 @@ const SharingIsCaring = (function () {
       visit: null,
     };
     const content = JSON.stringify(data);
-    if (content === written) return;
-    written = content;
-    data.updated = Date.now();
-    FileAction.write(filePath(me.profile), JSON.stringify(data));
+    if (content !== written) {
+      written = content;
+      data.updated = Date.now();
+      FileAction.write(filePath(me.profile), JSON.stringify(data));
+    }
+    return data.wants.length;
   };
 
   // ########################## //
@@ -1353,6 +1356,7 @@ const SharingIsCaring = (function () {
      */
     start: function () {
       if (started || !isEnabled() || !me.realm) return;
+      let ownLines = 0;
 
       try {
         loadPeers();
@@ -1362,7 +1366,7 @@ const SharingIsCaring = (function () {
         me.getItemsEx().forEach(function (item) {
           item.isInStorage && offered.add(item.gid);
         });
-        publish();
+        ownLines = publish();
       } catch (e) {
         console.error(e);
         D2Bot.printToConsole("Sharing is Caring: failed to start, it is off for this game", sdk.colors.D2Bot.Red);
@@ -1383,7 +1387,10 @@ const SharingIsCaring = (function () {
         const peer = peers.get(profile);
         return profile + " (" + peer.rules.length + " of " + peer.data.wants.length + " pickit lines loaded)";
       });
-      log("Started, mode " + config.mode + ", wish lists found: " + (lists.join(", ") || "none"));
+      const upgrades = config.upgrades.enabled ? "from level " + config.upgrades.minLevel : "off";
+      log("Started, mode " + config.mode + ", upgrades and bases " + upgrades + " (we are level " + me.charlvl + ")");
+      log("Wrote our wish list: " + ownLines + " pickit lines");
+      log("Wish lists found: " + (lists.join(", ") || "none"));
     },
 
     /**

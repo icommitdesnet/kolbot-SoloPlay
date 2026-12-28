@@ -113,7 +113,9 @@ Ein Barbar (Level 45) findet einen seltenen Orb. Bei der Sorc (Level 48) steht e
 
 | Eintrag | Bedeutung |
 |---|---|
-| `Started, … wish lists found: …` | bei jedem Spielstart: gefundene Wunschlisten und wie viele ihrer Pickit-Zeilen übernommen wurden |
+| `Started, mode …, upgrades and bases from level …` | bei jedem Spielstart: Modus, `upgrades.minLevel` und das eigene Level |
+| `Wrote our wish list: …` | bei jedem Spielstart: Zahl der Pickit-Zeilen auf der eigenen Wunschliste |
+| `Wish lists found: …` | bei jedem Spielstart: gefundene Wunschlisten und wie viele ihrer Pickit-Zeilen übernommen wurden |
 | `Picked up … for …` | für einen anderen aufgehoben, genannt ist der erste, bei dem eine Zeile passt |
 | `Asked about …: …` | Antworten der Gefragten: `final`, `upgrade`, `no` oder `no answer` (nicht rechtzeitig geantwortet oder der Bot läuft nicht) |
 | `Asked nobody about …` | aufgehoben, passt aber nach dem Identifizieren auf keine Zeile mehr |
