@@ -369,6 +369,25 @@ NTIP.getMaxQuantity = function (item, entryList) {
 };
 
 /**
+ * @override
+ * Count the items in stash and inventory that match a line, for its [maxquantity].
+ * What we keep for other profiles isn't ours. If it counted, our own one would be one too many and get sold.
+ * @param {((item: ItemUnit) => boolean) | null} typeFn
+ * @param {((item: ItemUnit) => boolean) | null} statFn
+ * @returns {number}
+ */
+NTIP.CheckQuantityOwned = function (typeFn, statFn) {
+  return me.getItemsEx().filter(function (item) {
+    return item.mode === sdk.items.mode.inStorage
+      && [sdk.storage.Stash, sdk.storage.Inventory].includes(item.location)
+      && (typeof typeFn !== "function" || typeFn(item))
+      && (typeof statFn !== "function" || statFn(item))
+      // the mulelogger loads this file without sharing
+      && !(typeof SharingIsCaring !== "undefined" && SharingIsCaring.keepItem(item));
+  }).length;
+};
+
+/**
  * @param {ItemUnit} item 
  * @param {NTIPList} entryList 
  * @param {boolean} verbose 
