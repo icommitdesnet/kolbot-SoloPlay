@@ -17,6 +17,10 @@ const SharingIsCaring = (function () {
   const LOG_FILE = "logs/SharingLog.txt";
   const FILE_PREFIX = "Sharing.";
   const ANSWER_TIMEOUT = 1000;
+  /**
+   * Out of game there is time, and the host only answers between two actions
+   */
+  const VISIT_TIMEOUT = Time.seconds(5);
   const GUEST_TIMEOUT = Time.minutes(3);
   const HOST_TIMEOUT = Time.seconds(20);
   /**
@@ -1202,8 +1206,18 @@ const SharingIsCaring = (function () {
    * @param {SharingMessage} message
    */
   const answerVisit = function (message) {
-    if (!isSharing() || !me.gameReady || !me.gamename || me.diff > message.difficulty) return;
-    if (guest && guest.profile !== message.from && getTickCount() - guest.tick < GUEST_TIMEOUT) return;
+    if (!isSharing()) return;
+    /** @type {string} */
+    let refusal = "";
+    if (!me.gameReady || !me.gamename) {
+      refusal = "we are not in a game";
+    } else if (me.diff > message.difficulty) {
+      refusal = "it hasn't reached our difficulty";
+    } else if (guest && guest.profile !== message.from && getTickCount() - guest.tick < GUEST_TIMEOUT) {
+      refusal = guest.profile + " is already visiting";
+    }
+    log(message.from + " asks to visit us: " + (refusal ? "refused, " + refusal : "invited to " + me.gamename));
+    if (refusal) return;
     guest = { profile: message.from, tick: getTickCount() };
     session = { partner: message.from, here: false, drop: null, picked: null };
     send(message.from, { type: "host", game: me.gamename, password: me.gamepassword });
@@ -1279,6 +1293,7 @@ const SharingIsCaring = (function () {
     outOfGameCheck: function () {
       if (!isEnabled() || config.mode !== "on" || Profile().type !== sdk.game.profiletype.Battlenet) return false;
       const partners = getPartners();
+      log("Between two games, profiles to visit: " + (partners.join(", ") || "none"));
 
       try {
         addEventListener("copydata", onCopyData);
@@ -1290,8 +1305,12 @@ const SharingIsCaring = (function () {
           invitation = null;
           if (!mine) continue;
           send(partner, { type: "visit", difficulty: mine.difficulty });
-          if (!Misc.poll(() => invitation && invitation.from === partner, ANSWER_TIMEOUT, 50)) continue;
+          if (!Misc.poll(() => invitation && invitation.from === partner, VISIT_TIMEOUT, 50)) {
+            log("Asked " + partner + " for a visit: no invitation");
+            continue;
+          }
 
+          log("Visiting " + partner + " in " + invitation.game);
           D2Bot.printToConsole("Sharing is Caring: joining " + partner, sdk.colors.D2Bot.DarkGold);
           D2Bot.updateStatus("Sharing is Caring: joining " + partner);
           mine.visit = { partner: partner, game: invitation.game, time: Date.now() };
@@ -1307,7 +1326,9 @@ const SharingIsCaring = (function () {
             me.blockMouse = false;
           }
 
-          Misc.poll(() => me.ingame && me.gameReady, Time.seconds(15), 500);
+          if (!Misc.poll(() => me.ingame && me.gameReady, Time.seconds(15), 500)) {
+            log("Failed to join " + partner);
+          }
           while (me.ingame) {
             delay(1000);
           }

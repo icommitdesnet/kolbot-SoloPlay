@@ -1149,6 +1149,9 @@ const LocationAction = {
       }
     }
 
+    // the profile was just started: what others keep for us can be collected right away
+    if (!Starter.inGame && SharingIsCaring.outOfGameCheck()) return;
+
     if (Starter.inGame) {
       if (oogCheck()) return;
 
@@ -1286,6 +1289,9 @@ const LocationAction = {
         ControlAction.timeoutDelay("Min game time wait", _waitTime);
       }
     }
+
+    // the profile was just started: what others keep for us can be collected right away
+    if (!Starter.inGame && SharingIsCaring.outOfGameCheck()) return;
 
     if (Starter.inGame) {
       if (oogCheck()) return;

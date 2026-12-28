@@ -89,7 +89,7 @@ Nach einem Ja behält der Finder das Item: Es wird weder verkauft noch gemult. J
 
 ### 5. Übergeben
 
-1. Wer von beiden zuerst zwischen zwei Spielen ist, tritt als Gast dem Spiel des anderen bei. Er muss dessen Schwierigkeitsgrad schon erreicht haben.
+1. Wer von beiden zuerst zwischen zwei Spielen ist, tritt als Gast dem Spiel des anderen bei. Das gilt auch direkt nach dem Start des Profils. Er muss dessen Schwierigkeitsgrad schon erreicht haben.
 2. Der Gast wartet an der Truhe in Akt 1, höchstens 3 Minuten.
 3. Der Gastgeber bricht nichts ab. Er kommt bei seinem nächsten Stadtbesuch dazu und wartet höchstens 20 Sekunden.
 4. Beide legen ab, was für den anderen reserviert ist, und heben auf, was für sie bestimmt ist. Es geht also in beide Richtungen.
@@ -121,6 +121,10 @@ Ein Barbar (Level 45) findet einen seltenen Orb. Bei der Sorc (Level 48) steht e
 | `Asked nobody about …` | aufgehoben, passt aber nach dem Identifizieren auf keine Zeile mehr |
 | `Keeping … for …` | reserviert |
 | `Gave … to …` / `Got … from …` | übergeben / erhalten |
+| `Between two games, profiles to visit: …` | zwischen zwei Spielen: Bots, die etwas für ihn haben oder für die er etwas hat |
+| `Asked … for a visit: no invitation` | keine Einladung innerhalb von 5 Sekunden |
+| `… asks to visit us: …` | beim Gastgeber: eingeladen oder abgelehnt, mit Grund |
+| `Visiting … in …` / `Failed to join …` | tritt dem Spiel bei / Beitritt gescheitert |
 | `… didn't come to the stash` | Treffen gescheitert |
 | `No longer keeping …` | Reservierung verfallen |
 | `Out of space, …` | Reservierungen wegen Platzmangel aufgegeben |
