@@ -10,6 +10,7 @@ For a quick kolbot+soloplay installer check out https://github.com/theBGuy/kolbo
 - [Characters and Build](#available-characters-and-builds)
 - [Modes](#new-modes)
 - [FAQ](#frequently-asked-questions)
+- [Sharing is Caring](#sharing-is-caring)
 - [Install-Guide](#install-guide)
 - [Extras](#extras)
 - [Discord](#discord)
@@ -163,16 +164,91 @@ Magic items that only one class can wear, e.g. paladin shields or orbs, are not 
 
 ### How it works
 
-1. **Wish list:** every profile writes the pickit lines of what it is looking for to `logs/Sharing.<profile>.json`. The others pick up what matches; how good an item is, the receiver decides. Lines from `.nip` files are not included.
-2. **Question:** at the next town visit after a find, the finder asks every profile with a matching line, once. No answer within a second means no, and SoloPlay handles the item as usual, so it is mostly sold. Items that were already in the stash aren't offered.
-3. **Reservation:** after a yes the finder stashes the item, at most 3 items and 5 runes at a time. If nobody collected it after 3 games, or the space is needed, it is treated as a normal item again.
-4. **Handover:** whoever is between two games first joins the other one, if it has reached that difficulty. They meet at the stash in act 1 when the host is in town the next time. The guest waits up to 3 minutes.
+**1. Wish list.** Every profile writes the pickit lines of what it is looking for to `logs/Sharing.<profile>.json`: open final build items, missing runes, wanted bases and leveling gear. Lines from `.nip` files are not included. Values such as `me.charlvl` are already filled in, and leveling lines also carry the level, strength and dexterity the profile has. The others read the lists when a game starts and on every town visit.
+
+**2. Picking up.** The finder picks up what matches a line of another profile. Its own needs always come first. Only runes are worth an extra trip to town to make room. After a "no", it doesn't pick up the same base item in the same quality for that profile again in this game. Socketed bases are exempt from this, because the next one may have the right sockets.
+
+**3. Question.** At the next town visit after a find, the finder asks every profile with a matching line, once per item. The receiver compares the item with its own gear and answers `final`, `upgrade` or `no`.
+
+- No answer within a second counts as a no. This happens when the other profile is between two games, loading or visiting someone.
+- If several profiles want an item, final build items win over upgrades, then the bigger gain wins. Runes follow the rule above.
+- If nobody wants it, SoloPlay handles it as usual, so it is mostly sold. Items that were already in the stash or inventory when the game started aren't offered.
+
+**4. Reservation.** After a yes the finder keeps the item, at most 3 items and 5 runes at a time. It is neither sold nor muled. The reservation ends when
+
+- nobody collected the item within 3 more games of the finder,
+- the finder needs the space,
+- the receiver's character was replaced, or
+- for runes: the finder needs the rune for a runeword by now, or it is no longer on the receiver's wish list.
+
+**5. Handover.**
+
+1. Whichever of the two is between games first, or was just started, asks the other for an invitation and joins as a guest. It must have reached the difficulty of that game. A host takes one guest at a time.
+2. Before joining, the guest waits like a follower bot: at least 5 seconds after a game, plus the profile's `JoinDelay` from `AdvancedConfig.js` if it has one.
+3. The guest waits at the act 1 stash for up to 3 minutes. The host doesn't interrupt its run, it comes to the stash on its next town visit.
+4. Both drop what they keep for the other and pick up what is theirs, so items can go both ways. The giver tries to take back what is left on the ground.
+5. The guest leaves, visits the next profile if there is one, and then makes its own game. The host carries on.
+
+If they miss each other, the item stays reserved and they try again between later games.
 
 ### With AutoMule
 
 - Items on `Config.AutoMule.Force` or `Config.AutoMule.Trigger` are muled and never offered.
 - Items only wanted by your own pickit files are offered first and muled if nobody needs them.
 - Reserved items are not muled. When both are due, muling comes first.
+
+### Settings
+
+`libs/SoloPlay/Settings/SharingConfig.js`. Restart the profiles after changing it.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `mode` | `"off"` | `"off"`, `"log"` (only write what would be shared) or `"on"` |
+| `profiles` | `[]` | only these profiles share with each other, empty = all |
+| `maxReserved` | `3` | most items kept for others at the same time, without runes |
+| `maxRunes` | `5` | the same for runes |
+| `expireGames` | `3` | games of the finder until a reservation expires |
+| `upgrades.enabled` | `true` | `false` = only final build items and runes |
+| `upgrades.minLevel` | `40` | level the receiver needs for upgrades and bases |
+| `upgrades.minGain` | `0.3` | how much higher the tier must be, 0.3 = 30% |
+
+### Log
+
+`logs/SharingLog.txt` shows what every profile does, with times in UTC. The most useful entries:
+
+| Entry | Meaning |
+|---|---|
+| `Wish lists found: ...` | the other profiles, and how many of their pickit lines were loaded |
+| `Picked up ... for ..., line: ...` | picked up for another profile because of this line |
+| `Asked about ...: ...` | the answers: `final`, `upgrade`, `no` or `no answer` |
+| `Keeping ... for ...` / `No longer keeping ...` | reserved / reservation ended |
+| `Between two games, profiles to visit: ...` | who has something for us, or gets something from us |
+| `Visiting ... in ...` | joining as a guest |
+| `Gave ... to ...` / `Got ... from ...` | handed over / received |
+| `... didn't come to the stash` | the host left its game or didn't come to town in time |
+
+### Code structure
+
+Everything is in `Core/SharingIsCaring.js`, a global object with a few hooks that the other files call:
+
+| Hook | Called from | What it does |
+|---|---|---|
+| `outOfGameCheck()` | `OOG/OOGOverrides.js`, in the lobby | visit other profiles |
+| `inGameCheck()` | `SoloPlay.js`, at the start of a game | true if this game was a visit: hand over and leave |
+| `start()` | `SoloPlay.js`, after all pickit lines are loaded | read the wish lists, restore reservations, write our own list |
+| `checkItem()`, `onPicked()` | `Core/PickitOverrides.js` | pick up items for others |
+| `townVisit()` | `Town.doChores` in `Core/TownOverrides.js` | offer new finds, serve a waiting guest |
+| `beforeSelling()` | `Town.clearInventory` in `Core/TownOverrides.js` | last chance to offer before items are sold |
+| `keepItem()` | town, mule and `[maxquantity]` checks | true for items reserved for others |
+| `release()` | `Core/PickitOverrides.js` and `townVisit()` | give up all reservations when space is needed |
+
+- **Files:** each profile only writes its own `logs/Sharing.<profile>.json`. It holds the character, realm, highest difficulty, wish list and reservations. Item ids change with every game, so reservations describe an item by its type, name, position and stats.
+- **Messages:** profiles talk directly to each other's game window with `sendCopyData`, mode 90, as JSON. The types are `offer` and `answer` for the question, `visit` and `host` for the invitation, and `here`, `drop` and `picked` for the handover.
+- **Judging an item:** an offer contains a snapshot of the item. The receiver turns it into a `MockItem` and scores it with its own tier functions.
+- **Out of game:** core libraries such as `Misc` and `Town` aren't loaded there, so `outOfGameCheck()` must not use them.
+- **Script contexts:** the out-of-game script is loaded once per game window, in-game scripts with every game. After an update of the out-of-game part, restart the profile.
+- **Types:** see the `Sharing*` interfaces in `globals.d.ts`.
+- **Self test:** run `SharingIsCaring.selfTest()` in game. It checks that items and their copies get the same score.
 
 ## Really Dumb Frequently Asked Questions
 ### **Q: Can I make my solo bots work together?**
