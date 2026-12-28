@@ -178,6 +178,21 @@ const SharingIsCaring = (function () {
   };
 
   /**
+   * The console is only visible in the game window, so errors go to the log too, each one once per game
+   * @param {string} what - what didn't work
+   * @param {Error} error
+   */
+  const logError = function (what, error) {
+    console.error(error);
+    const stack = String(error.stack || "").split("\n")
+      .map(line => line.trim())
+      .filter(line => line && !line.includes(String(error)))
+      .slice(0, 4)
+      .join(" < ");
+    log(what + ": " + error + (stack ? " (" + stack + ")" : ""), what + error);
+  };
+
+  /**
    * Whether it arrived can't be told: d2bsng's sendCopyData returns 0 for delivered messages too. Only an answer counts.
    * @param {string} profile
    * @param {SharingMessage} message
@@ -784,7 +799,7 @@ const SharingIsCaring = (function () {
    * Write our file if something changed
    * @returns {number} how many pickit lines our wish list has
    */
-  const publish = function () {
+  const writeOwnFile = function () {
     Array.from(reserved.keys()).forEach(function (gid) {
       const item = me.getItem(-1, -1, gid);
       // our own need comes first, so it may have been used up meanwhile, e.g. a rune
@@ -805,11 +820,27 @@ const SharingIsCaring = (function () {
     };
     const content = JSON.stringify(data);
     if (content !== written) {
-      written = content;
       data.updated = Date.now();
       FileAction.write(filePath(me.profile), JSON.stringify(data));
+      // it returns true even if the file was locked the whole time
+      const saved = readFile(filePath(me.profile));
+      if (!saved || saved.updated !== data.updated) throw new Error("the file wasn't written");
+      written = content;
     }
     return data.wants.length;
+  };
+
+  /**
+   * Never throws, a guest still has to be served if this fails. The next town visit tries again.
+   * @returns {number} how many pickit lines our wish list has, -1 if it couldn't be published
+   */
+  const publish = function () {
+    try {
+      return writeOwnFile();
+    } catch (e) {
+      logError("Couldn't publish our wish list and reservations", e);
+      return -1;
+    }
   };
 
   // ########################## //
@@ -1471,7 +1502,7 @@ const SharingIsCaring = (function () {
           exchange(peer.data.char, GUEST_TIMEOUT) || log(visit.partner + " didn't come to the stash");
         }
       } catch (e) {
-        console.error(e);
+        logError("Visit failed", e);
       } finally {
         removeEventListener("copydata", onCopyData);
         // the next normal game publishes the rest again
@@ -1503,7 +1534,7 @@ const SharingIsCaring = (function () {
         });
         ownLines = publish();
       } catch (e) {
-        console.error(e);
+        logError("Failed to start", e);
         D2Bot.printToConsole("Sharing is Caring: failed to start, it is off for this game", sdk.colors.D2Bot.Red);
         return;
       }
@@ -1518,7 +1549,7 @@ const SharingIsCaring = (function () {
       });
       const upgrades = config.upgrades.enabled ? "from level " + config.upgrades.minLevel : "off";
       log("Started, mode " + config.mode + ", upgrades and bases " + upgrades + " (we are level " + me.charlvl + ")");
-      log("Wrote our wish list: " + ownLines + " pickit lines");
+      ownLines >= 0 && log("Wrote our wish list: " + ownLines + " pickit lines");
       log("Wish lists found: " + (lists.join(", ") || "none"));
     },
 
@@ -1543,7 +1574,7 @@ const SharingIsCaring = (function () {
         isSharing() && serveGuest();
         publish();
       } catch (e) {
-        console.error(e);
+        logError("Town visit failed", e);
       } finally {
         busy = false;
       }
@@ -1558,7 +1589,7 @@ const SharingIsCaring = (function () {
       try {
         offerItems(true);
       } catch (e) {
-        console.error(e);
+        logError("Offering before selling failed", e);
       }
     },
 
