@@ -656,7 +656,7 @@ Pickit.pickItem = (function () {
       case Pickit.Result.SOLOWANTS:
         console.log("ÿc7Picked up " + stats.color + stats.name + " ÿc0(ilvl " + stats.ilvl + (stats.sockets > 0 ? ") (sockets " + stats.sockets : "") + (keptLine ? ") (" + keptLine + ")" : ")"));
 
-        if (this.ignoreLog.indexOf(stats.type) === -1) {
+        if (this.ignoreLog.indexOf(stats.type) === -1 && !SharingIsCaring.isForOthers(keptLine)) {
           Item.logger("Kept", item);
           Item.logItem("Kept", item, keptLine);
         }

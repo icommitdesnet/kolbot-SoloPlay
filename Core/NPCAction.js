@@ -383,8 +383,10 @@
         break;
       case Pickit.Result.WANTED:
       case Pickit.Result.SOLOWANTS:
-        Item.logger("Kept", item);
-        Item.logItem("Kept", item, line);
+        if (!SharingIsCaring.isForOthers(line)) {
+          Item.logger("Kept", item);
+          Item.logItem("Kept", item, line);
+        }
 
         break;
       case Pickit.Result.CUBING:

@@ -457,8 +457,10 @@ Town.itemResult = function (item, result, system = "", sell = false) {
   switch (result.result) {
   case Pickit.Result.WANTED:
   case Pickit.Result.SOLOWANTS:
-    Item.logger("Kept", item);
-    Item.logItem("Kept", item, result.line);
+    if (!SharingIsCaring.isForOthers(result.line)) {
+      Item.logger("Kept", item);
+      Item.logItem("Kept", item, result.line);
+    }
     if (system === "Field") {
       (
         (Item.autoEquipCheck(item) && Item.autoEquip("Field"))

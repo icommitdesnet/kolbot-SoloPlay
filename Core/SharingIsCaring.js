@@ -15,6 +15,10 @@ const SharingIsCaring = (function () {
    */
   const MODE = 90;
   const LOG_FILE = "logs/SharingLog.txt";
+  /**
+   * Start of the pickit line of items that we only have until the others were asked
+   */
+  const FOR_OTHERS = "Sharing is Caring: ";
   const FILE_PREFIX = "Sharing.";
   const ANSWER_TIMEOUT = 1000;
   /**
@@ -928,6 +932,11 @@ const SharingIsCaring = (function () {
     reservations.push(entry);
     reserved.set(item.gid, entry);
     log("Keeping " + text);
+    // left out when it was picked up and identified, see isForOthers
+    if (pickedForOthers.has(item.gid)) {
+      Item.logger("Kept", item);
+      Item.logItem("Kept", item, FOR_OTHERS + "for " + answer.from);
+    }
   };
 
   /**
@@ -1562,6 +1571,15 @@ const SharingIsCaring = (function () {
     },
 
     /**
+     * Most of these items are sold again after the others said no, so they aren't reported as kept before that
+     * @param {string | null} line - the line from Pickit.checkItem
+     * @returns {boolean} true if the item was only picked up for others and nobody was asked yet
+     */
+    isForOthers: function (line) {
+      return typeof line === "string" && line.startsWith(FOR_OTHERS);
+    },
+
+    /**
      * Give up all reservations because we need the space
      * @returns {boolean} true if there were any
      */
@@ -1588,7 +1606,7 @@ const SharingIsCaring = (function () {
       if (!item.onGroundOrDropping) {
         if (!pickedForOthers.has(item.gid)) return own;
         // identify it, then keep it until the others were asked
-        return { result: item.identified ? Pickit.Result.WANTED : Pickit.Result.UNID, line: "Sharing is Caring" };
+        return { result: item.identified ? Pickit.Result.WANTED : Pickit.Result.UNID, line: FOR_OTHERS + "not offered yet" };
       }
 
       if (!groundMatches.has(item.gid)) {
@@ -1607,7 +1625,7 @@ const SharingIsCaring = (function () {
 
       return {
         result: item.identified ? Pickit.Result.WANTED : Pickit.Result.UNID,
-        line: "Sharing is Caring: for " + match.peer
+        line: FOR_OTHERS + "for " + match.peer
       };
     },
 

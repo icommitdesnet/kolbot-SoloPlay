@@ -240,6 +240,7 @@ Everything is in `Core/SharingIsCaring.js`, a global object with a few hooks tha
 | `townVisit()` | `Town.doChores` in `Core/TownOverrides.js` | offer new finds, serve a waiting guest |
 | `beforeSelling()` | `Town.clearInventory` in `Core/TownOverrides.js` | last chance to offer before items are sold |
 | `keepItem()` | town, mule and `[maxquantity]` checks | true for items reserved for others |
+| `isForOthers()` | `Core/PickitOverrides.js` and `Core/TownOverrides.js` | true for items that nobody was asked about yet, they aren't reported as "Kept" |
 | `release()` | `Core/PickitOverrides.js` and `townVisit()` | give up all reservations when space is needed |
 
 - **Files:** each profile only writes its own `logs/Sharing.<profile>.json`. It holds the character, realm, highest difficulty, wish list and reservations. Item ids change with every game, so reservations describe an item by its type, name, position and stats.

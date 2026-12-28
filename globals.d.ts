@@ -871,6 +871,7 @@ declare global {
     townVisit(): void;
     beforeSelling(): void;
     keepItem(item: ItemUnit): boolean;
+    isForOthers(line: string | null): boolean;
     release(): boolean;
     checkItem(
       item: ItemUnit, own: { result: PickitResult; line: string }
