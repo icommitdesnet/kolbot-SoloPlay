@@ -6,6 +6,7 @@
 */
 
 includeIfNotIncluded("OOG.js");
+includeIfNotIncluded("SoloPlay/Core/SharingIsCaring.js");
 
 (function (global, original) {
   /**
@@ -61,6 +62,7 @@ const LocationAction = {
     || Gambling.outOfGameCheck()
     || CraftingSystem.outOfGameCheck()
     || SoloEvents.outOfGameCheck()
+    || SharingIsCaring.outOfGameCheck()
     );
   };
 

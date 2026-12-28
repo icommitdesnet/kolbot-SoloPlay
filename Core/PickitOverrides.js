@@ -40,8 +40,11 @@ Pickit.minItemKeepGoldValue = function () {
  */
 Pickit.classicMode = me.classic;
 
-/** @param {ItemUnit} unit */
-Pickit.checkItem = function (unit) {
+/**
+ * What our own rules say about an item, without what other profiles need
+ * @param {ItemUnit} unit
+ */
+Pickit.checkItemOwn = function (unit) {
   const rval = NTIP.CheckItem(unit, false, true);
   const resultObj = function (result, line = null) {
     return {
@@ -157,6 +160,11 @@ Pickit.checkItem = function (unit) {
   }
 
   return rval;
+};
+
+/** @param {ItemUnit} unit */
+Pickit.checkItem = function (unit) {
+  return SharingIsCaring.checkItem(unit, Pickit.checkItemOwn(unit));
 };
 
 Pickit.amountOfPotsNeeded = (function () {
@@ -641,6 +649,7 @@ Pickit.pickItem = (function () {
 
     if (stats.picked) {
       DataFile.updateStats("lastArea");
+      SharingIsCaring.onPicked(gid);
 
       switch (status) {
       case Pickit.Result.WANTED:
@@ -975,6 +984,12 @@ Pickit.pickItems = function (range = Config.PickRange, once = false) {
             Pickit.ignoreList.add(_item.gid);
 
             return false;
+          }
+
+          // Nothing to sell but we keep items for other profiles, let those go first
+          if (SharingIsCaring.release() && Town.visitTown()) {
+            Pickit.ignoreList.clear();
+            return this.pickItems(range, once);
           }
 
           // Can't make room - trigger automule

@@ -1,0 +1,1194 @@
+/**
+*  @filename    SharingIsCaring.js
+*  @author      icommitdesnet
+*  @desc        SoloPlay profiles hand each other the items their builds need
+*  @note        Settings are in Settings/SharingConfig.js, the README explains how it works.
+*               This file is loaded by the main thread, the ToolsThread and the out of game thread. Only the main
+*               thread calls start(), in the others all hooks pass through.
+*
+*/
+
+/** @type {SharingIsCaring} */
+const SharingIsCaring = (function () {
+  /**
+   * copydata mode of all our messages
+   */
+  const MODE = 90;
+  const LOG_FILE = "logs/SharingLog.txt";
+  const FILE_PREFIX = "Sharing.";
+  const ANSWER_TIMEOUT = 1000;
+  const GUEST_TIMEOUT = Time.minutes(3);
+  const HOST_TIMEOUT = Time.seconds(20);
+  /**
+   * How long an accepted offer blocks further ones for the slot, until it shows up in the finder's file
+   */
+  const ACCEPT_HOLD = Time.minutes(2);
+  /**
+   * Profiles that didn't play for this long are ignored
+   */
+  const PEER_MAX_AGE = Time.minutes(24 * 60);
+  /**
+   * A slot counts as weak when its item is this many levels behind the character
+   */
+  const WEAK_SLOT_GAP = 15;
+  /**
+   * Unidentified finds from areas this far below the receiver's level aren't worth picking up
+   */
+  const MAX_ILVL_GAP = 25;
+
+  /** @type {SharingConfig} */
+  const config = (function () {
+    const settings = {
+      mode: "off",
+      profiles: [],
+      maxReserved: 3,
+      expireGames: 3,
+      upgrades: { enabled: true, minLevel: 40, minGain: 0.3, soughtSlots: 2 },
+    };
+
+    const file = "libs/SoloPlay/Settings/SharingConfig.js";
+    // setup doesn't have to run again after an update
+    if (!FileTools.exists(file)) {
+      try {
+        FileTools.writeText(file, FileTools.readText("libs/SoloPlay/+setup/SharingConfig.js"));
+      } catch (e) {
+        console.warn("Sharing is Caring: failed to create " + file);
+      }
+    }
+
+    if (FileTools.exists(file)) {
+      const user = require("../Settings/SharingConfig");
+      const upgrades = Object.assign({}, settings.upgrades, user.upgrades);
+      Object.assign(settings, user, { upgrades: upgrades });
+    }
+
+    return settings;
+  })();
+
+  /**
+   * true in the main thread of a normal game
+   */
+  let started = false;
+  let busy = false;
+  let written = "";
+
+  /** @type {Map<string, SharingPeer>} */
+  const peers = new Map();
+  /** @type {SharingReservation[]} */
+  let reservations = [];
+  /** @type {Map<number, SharingReservation>} Reserved items in this game */
+  const reserved = new Map();
+  /** @type {Map<number, { peer: string, kind: string } | null>} Matches of items on the ground */
+  const groundMatches = new Map();
+  /** @type {Set<number>} Items only picked up for others that nobody was asked about yet */
+  const pickedForOthers = new Set();
+  /** @type {Set<number>} Items on the ground that are meant for the other profile */
+  const dropped = new Set();
+  /** @type {Set<string>} "gid:profile" that got a no in this game */
+  const declined = new Set();
+  /** @type {Set<string>} "profile:classid:quality" that got a no, so more of the same aren't picked up */
+  const declinedKinds = new Set();
+  /** @type {Set<string>} */
+  const logged = new Set();
+  /** @type {Map<string, number>} Slot -> tick of our last yes */
+  const accepted = new Map();
+
+  /** @type {SharingMessage[]} */
+  const offers = [];
+  /** @type {Map<string, SharingMessage>} "id:profile" -> answer */
+  const answers = new Map();
+  let offerId = 0;
+
+  /** @type {{ profile: string, tick: number } | null} The profile that was told to join us */
+  let guest = null;
+  /** @type {{ partner: string, here: boolean, drop: SharingMessage | null, picked: SharingMessage | null } | null} */
+  let session = null;
+  /** @type {SharingMessage | null} Out of game: the game we may join */
+  let invitation = null;
+  /** @type {Set<string>} Out of game: profiles already tried since our last game */
+  const visited = new Set();
+
+  /**
+   * @param {string} profile
+   * @returns {string}
+   */
+  const filePath = function (profile) {
+    return "logs/" + FILE_PREFIX + profile + ".json";
+  };
+
+  /**
+   * @param {string} path
+   * @returns {SharingFile | null} null if it doesn't exist or is just being written
+   */
+  const readFile = function (path) {
+    try {
+      return FileTools.exists(path) ? JSON.parse(FileTools.readText(path)) : null;
+    } catch (e) {
+      return null;
+    }
+  };
+
+  /**
+   * @param {string} profile
+   * @returns {boolean}
+   */
+  const isMember = function (profile) {
+    return !config.profiles.length || config.profiles.some(function (name) {
+      return String.isEqual(name, profile);
+    });
+  };
+
+  /** @returns {boolean} */
+  const isEnabled = function () {
+    return config.mode !== "off" && isMember(me.profile);
+  };
+
+  /** @returns {boolean} */
+  const isSharing = function () {
+    return started && config.mode === "on";
+  };
+
+  /**
+   * @param {string} text
+   * @param {string} [once] - write it only once per game for this key
+   */
+  const log = function (text, once) {
+    if (once) {
+      if (logged.has(once)) return;
+      logged.add(once);
+    }
+    console.log("ÿc8Sharing is Caringÿc0 :: " + text);
+    try {
+      const line = new Date().toISOString().slice(0, 19).replace("T", " ") + " [" + me.profile + "] " + text + "\n";
+      FileTools.appendText(LOG_FILE, line);
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  /**
+   * @param {string} profile
+   * @param {SharingMessage} message
+   * @returns {boolean} false if the profile isn't running
+   */
+  const send = function (profile, message) {
+    message.from = me.profile;
+    return !!sendCopyData(null, profile, MODE, JSON.stringify(message));
+  };
+
+  // ########################################## //
+  /* ##### What this profile's build needs ##### */
+  // ########################################## //
+
+  /** @returns {{ rule: any[], text: string }[]} The final build's pickit lines, including merc and switch gear */
+  const getFinalLines = function () {
+    const buildFile = SetUp._buildTemplate.split("/").last();
+    /** @param {NTIPList} source */
+    const toLines = function (source) {
+      return source.list.map(function (rule, index) {
+        return { rule: rule, text: source.strArray[index].string, file: source.strArray[index].file };
+      });
+    };
+    const lines = toLines(NTIP.SoloList).filter(function (line) {
+      return line.file.toLowerCase().includes(buildFile);
+    });
+
+    return lines.length ? lines : toLines(NTIP.FinalGear);
+  };
+
+  /**
+   * @param {ItemUnit} item
+   * @param {any[]} rule
+   * @returns {boolean} for an unidentified item whether it could turn out to match
+   */
+  const matchesRule = function (item, rule) {
+    try {
+      const match = NTIP._evaluateRuleMatch(item, rule[0], rule[1]);
+      return match === 1 || (match === -1 && !item.identified);
+    } catch (e) {
+      return false;
+    }
+  };
+
+  /** @returns {ItemUnit[]} Everything we and the merc have */
+  const getOwnedGear = function () {
+    const merc = me.expansion ? Mercenary.getScoringMerc() : null;
+    return me.getItemsEx().concat(merc ? merc.getItemsEx() : []);
+  };
+
+  /** @returns {string[]} Final build pickit lines we don't have an item for */
+  const getOpenLines = function () {
+    const owned = getOwnedGear();
+    return getFinalLines()
+      .filter(function (line) {
+        return !owned.some(function (item) {
+          return item.identified && matchesRule(item, line.rule);
+        });
+      })
+      .map(function (line) {
+        return line.text;
+      });
+  };
+
+  /**
+   * @param {ItemUnit} [item]
+   * @returns {number[]} classids of the final charms we still need, only those the item qualifies for if one is given
+   */
+  const getOpenCharms = function (item) {
+    if (me.classic) return [];
+    const finalCharms = Check.finalBuild().finalCharms;
+    return Object.keys(finalCharms)
+      .filter(function (key) {
+        const have = me.data.charms[key] && me.data.charms[key].have;
+        if (have && have.length >= finalCharms[key].max) return false;
+        return !item || (item.classid === finalCharms[key].classid && finalCharms[key].stats(item));
+      })
+      .map(function (key) {
+        return finalCharms[key].classid;
+      });
+  };
+
+  /** @returns {number[]} Item types our leveling pickit gives a tier */
+  const getGearTypes = function () {
+    const typeIds = NTIP._lists.get("type");
+    const types = [];
+    NTIP.SoloList.strArray.forEach(function (info) {
+      const line = info.string.toLowerCase();
+      if (!line.includes("[tier]")) return;
+      (line.match(/\[type\]\s*==\s*\w+/g) || []).forEach(function (match) {
+        const type = typeIds[match.split("==")[1].trim()];
+        if (type === undefined || types.includes(type)) return;
+        if ([sdk.items.type.BowQuiver, sdk.items.type.CrossbowQuiver].includes(type)) return;
+        types.push(type);
+      });
+    });
+    return types;
+  };
+
+  /**
+   * @param {number[]} gearTypes
+   * @returns {number[]} Item types for the slots that are furthest behind our level
+   */
+  const getSoughtTypes = function (gearTypes) {
+    const upgrades = config.upgrades;
+    if (!upgrades.enabled || upgrades.soughtSlots < 1 || me.charlvl < upgrades.minLevel) return [];
+    const body = sdk.body;
+    // the most useful ones first, they win a tie
+    const slots = [
+      body.RightArm, body.Armor, body.Head, body.LeftArm, body.Neck,
+      body.RingRight, body.RingLeft, body.Gloves, body.Belt, body.Feet
+    ];
+    const weakSlots = slots
+      .map(function (loc) {
+        return { loc: loc, item: me.equipped.get(loc) };
+      })
+      .filter(function (slot) {
+        if (slot.item.isRuneword || slot.item.tier >= NTIP.MAX_TIER) return false;
+        // both hands are taken
+        return slot.loc !== body.LeftArm || slot.item.tier > -1 || !me.equipped.get(body.RightArm).twoHanded;
+      })
+      .map(function (slot) {
+        return { loc: slot.loc, gap: me.charlvl - Math.max(slot.item.lvlreq, 0) };
+      })
+      .filter(function (slot) {
+        return slot.gap >= WEAK_SLOT_GAP;
+      })
+      .sort(function (a, b) {
+        return b.gap - a.gap;
+      })
+      .slice(0, upgrades.soughtSlots);
+
+    return gearTypes.filter(function (type) {
+      // @ts-ignore - all that getBodyLoc reads
+      const locs = Item.getBodyLoc({ itemType: type, isInsertable: false, twoHanded: false, strictlyTwoHanded: false });
+      return weakSlots.some(function (slot) {
+        return locs.includes(slot.loc);
+      });
+    });
+  };
+
+  /**
+   * How much better the item is than what we wear, 0.3 = 30%
+   * @param {ItemUnit} item
+   * @returns {number}
+   */
+  const getGain = function (item) {
+    const isRing = item.itemType === sdk.items.type.Ring;
+    const bothHands = item.twoHanded && !me.barbarian;
+    return Item.getBodyLoc(item).reduce(function (best, loc) {
+      const worn = me.equipped.get(loc);
+      let current = Math.max(isRing ? worn.tierScore : worn.tier, 1);
+      bothHands && (current += Math.max(me.equipped.get(sdk.body.LeftArm).tier, 0));
+      const tier = isRing ? tierscore(item, 1, loc) : NTIP.GetTier(item);
+      return Math.max(best, Math.min((tier - current) / current, 99));
+    }, 0);
+  };
+
+  /**
+   * @param {ItemUnit} item
+   * @returns {string}
+   */
+  const getSlot = function (item) {
+    return item.isCharm ? "charm" + item.classid : "slot" + Item.getBodyLoc(item)[0];
+  };
+
+  /**
+   * @param {string} slot
+   * @returns {boolean} true if other profiles already keep something for this slot
+   */
+  const isPromised = function (slot) {
+    if (accepted.has(slot) && getTickCount() - accepted.get(slot) < ACCEPT_HOLD) return true;
+    let count = 0;
+    peers.forEach(function (peer) {
+      count += peer.data.reservations.filter(function (entry) {
+        return entry.slot === slot && String.isEqual(entry.to, me.profile);
+      }).length;
+    });
+    return count >= (slot === "slot" + sdk.body.RingRight ? 2 : 1);
+  };
+
+  /**
+   * Do we need this item another profile found?
+   * @param {ItemUnit} item
+   * @returns {{ value: "final" | "upgrade" | "no", gain: number, slot: string }}
+   */
+  const evaluate = function (item) {
+    const slot = getSlot(item);
+    const result = { value: "no", gain: 0, slot: slot };
+    if (isPromised(slot)) return result;
+
+    if (item.isCharm) {
+      getOpenCharms(item).length && (result.value = "final");
+      return result;
+    }
+
+    result.gain = getGain(item);
+    const isFinal = getFinalLines().some(function (line) {
+      return matchesRule(item, line.rule);
+    });
+
+    if (isFinal && (
+      Item.autoEquipCheck(item, true)
+      || (me.expansion && Item.autoEquipCheckMerc(item, true))
+      || Item.autoEquipCheckSecondary(item)
+    )) {
+      result.value = "final";
+    } else if (config.upgrades.enabled
+      && me.charlvl >= config.upgrades.minLevel
+      && result.gain >= config.upgrades.minGain
+      && Item.canEquip(item)
+      && Item.autoEquipCheck(item)) {
+      result.value = "upgrade";
+    }
+
+    return result;
+  };
+
+  /**
+   * @param {MockItemSnapshot} snapshot
+   * @returns {ItemUnit}
+   */
+  const toItem = function (snapshot) {
+    const MockItem = require("../Modules/MockItem");
+    const item = MockItem.fromSnapshot(snapshot);
+    // it belongs to nobody here, and the native getParent can't be called on a mock
+    item.getParent = function () {
+      return false;
+    };
+    return item;
+  };
+
+  /** @param {SharingMessage} offer */
+  const answerOffer = function (offer) {
+    let result = { value: "no", gain: 0, slot: "" };
+    try {
+      result = evaluate(toItem(offer.item));
+    } catch (e) {
+      console.error(e);
+    }
+    // in log mode nothing arrives, so the slot stays open
+    result.value !== "no" && config.mode === "on" && accepted.set(result.slot, getTickCount());
+    send(offer.from, { type: "answer", id: offer.id, value: result.value, gain: result.gain, slot: result.slot });
+  };
+
+  // ################################ //
+  /* ##### Files of all profiles ##### */
+  // ################################ //
+
+  /**
+   * Read the files of the other profiles that play the same kind of character
+   */
+  const loadPeers = function () {
+    const mine = getRealmKey();
+    (dopen("logs/").getFiles() || []).forEach(function (name) {
+      if (!name.startsWith(FILE_PREFIX) || !name.endsWith(".json")) return;
+      const data = readFile("logs/" + name);
+      if (!data || !data.profile || String.isEqual(data.profile, me.profile)) return;
+
+      if (data.realm !== mine || !isMember(data.profile) || Date.now() - data.updated > PEER_MAX_AGE) {
+        peers.delete(data.profile);
+        return;
+      }
+
+      const known = peers.get(data.profile);
+      const key = data.lines.join("\n");
+      peers.set(data.profile, {
+        data: data,
+        key: key,
+        rules: known && known.key === key
+          ? known.rules
+          : data.lines.map(function (text) {
+            const rule = NTIP.ParseLineInt(text, { line: 1, file: name, string: text });
+            // lines without a quality would match nearly everything on the ground
+            return rule ? { rule: rule, pickable: /\[quality\]/i.test(text) } : null;
+          }).filter(function (entry) {
+            return !!entry;
+          }),
+      });
+    });
+    groundMatches.clear();
+  };
+
+  /** @returns {string} Only characters with the same key can trade */
+  const getRealmKey = function () {
+    return [me.realm.toLowerCase(), !!me.ladder, !!me.hardcore, !!me.classic].join("|");
+  };
+
+  /**
+   * gids change between games, so describe the item by what stays the same
+   * @param {SharingReservation} entry
+   * @param {ItemUnit} item
+   */
+  const describe = function (entry, item) {
+    entry.id = [item.classid, item.quality, item.ilvl, item.prettyPrint].join("|");
+    entry.position = [item.location, item.x, item.y].join("|");
+    entry.description = item.description || "";
+  };
+
+  /**
+   * Write our file if something changed
+   */
+  const publish = function () {
+    reserved.forEach(function (entry, gid) {
+      const item = me.getItem(-1, -1, gid);
+      item && describe(entry, item);
+    });
+    const gearTypes = getGearTypes();
+    /** @type {SharingFile} */
+    const data = {
+      profile: me.profile,
+      char: me.name,
+      realm: getRealmKey(),
+      classid: me.classid,
+      level: me.charlvl,
+      strength: me.trueStr,
+      dexterity: me.trueDex,
+      difficulty: Math.max(sdk.difficulty.Difficulties.indexOf(me.data.highestDifficulty), me.diff),
+      lines: getOpenLines(),
+      charms: getOpenCharms(),
+      gearTypes: gearTypes,
+      soughtTypes: getSoughtTypes(gearTypes),
+      reservations: reservations,
+      updated: 0,
+      visit: null,
+    };
+    const content = JSON.stringify(data);
+    if (content === written) return;
+    written = content;
+    data.updated = Date.now();
+    FileAction.write(filePath(me.profile), JSON.stringify(data));
+  };
+
+  // ########################## //
+  /* ##### Finding a taker ##### */
+  // ########################## //
+
+  /**
+   * @param {ItemUnit} item
+   * @param {SharingPeer} peer
+   * @returns {boolean}
+   */
+  const canUse = function (item, peer) {
+    const charclass = getBaseStat("itemtypes", item.itemType, "class");
+    return item.lvlreq <= peer.data.level
+      && item.strreq <= peer.data.strength
+      && item.dexreq <= peer.data.dexterity
+      && (charclass === 255 || charclass === peer.data.classid);
+  };
+
+  /** @param {ItemUnit} item */
+  const isGoodQuality = function (item) {
+    return [sdk.items.quality.Rare, sdk.items.quality.Set, sdk.items.quality.Unique].includes(item.quality);
+  };
+
+  /**
+   * Someone who might want an item on the ground, judged by the files alone
+   * @param {ItemUnit} item
+   * @returns {{ peer: string, kind: string } | null}
+   */
+  const findGroundMatch = function (item) {
+    if (item.isCharm || !isGoodQuality(item)) return null;
+    /** @type {{ peer: string, kind: string } | null} */
+    let match = null;
+
+    peers.forEach(function (peer, profile) {
+      if (match && match.kind === "final") return;
+      if (declinedKinds.has([profile, item.classid, item.quality].join(":"))) return;
+      const isFinal = peer.rules.some(function (entry) {
+        return entry.pickable && matchesRule(item, entry.rule);
+      });
+
+      if (isFinal) {
+        match = { peer: profile, kind: "final" };
+      } else if (!match
+        && peer.data.soughtTypes.includes(item.itemType)
+        && item.ilvl >= peer.data.level - MAX_ILVL_GAP
+        && canUse(item, peer)) {
+        match = { peer: profile, kind: "upgrade" };
+      }
+    });
+
+    return match;
+  };
+
+  /**
+   * @param {ItemUnit} item - identified
+   * @param {SharingPeer} peer
+   * @returns {boolean} Is it worth asking this profile?
+   */
+  const isCandidate = function (item, peer) {
+    if (item.isCharm) return peer.data.charms.includes(item.classid);
+    if (peer.rules.some(entry => matchesRule(item, entry.rule))) return true;
+    return config.upgrades.enabled
+      && peer.data.level >= config.upgrades.minLevel
+      && peer.data.gearTypes.includes(item.itemType)
+      && canUse(item, peer);
+  };
+
+  /** @returns {ItemUnit[]} Items we have but don't need ourselves */
+  const getSpareItems = function () {
+    const qualities = [
+      sdk.items.quality.Magic, sdk.items.quality.Rare, sdk.items.quality.Set,
+      sdk.items.quality.Unique, sdk.items.quality.Crafted
+    ];
+    const muleFirst = Config.AutoMule.Force.concat(Config.AutoMule.Trigger);
+
+    return me.getItemsEx().filter(function (item) {
+      if (!item.isInStorage || !item.identified || !qualities.includes(item.quality)) return false;
+      if (item.isRuneword || item.isInsertable || item.questItem || !item.sellable) return false;
+      if (item.isCharm && item.unique) return false;
+      if (reserved.has(item.gid)) return false;
+      if (item.isInInventory && Storage.Inventory.IsLocked(item, Config.Inventory)) return false;
+      if (Town.systemsKeep(item) || AutoMule.matchItem(item, muleFirst)) return false;
+      return [Pickit.Result.UNWANTED, Pickit.Result.TRASH, Pickit.Result.WANTED]
+        .includes(Pickit.checkItemOwn(item).result);
+    });
+  };
+
+  /**
+   * @param {ItemUnit} item
+   * @param {SharingMessage} answer
+   */
+  const reserve = function (item, answer) {
+    const peer = peers.get(answer.from);
+    const text = item.prettyPrint + " for " + answer.from + " (" + answer.value
+      + (answer.gain ? ", +" + Math.round(answer.gain * 100) + "%" : "") + ")";
+
+    if (config.mode !== "on") {
+      log("Would share " + text, "share" + item.gid);
+      return;
+    }
+
+    /** @type {SharingReservation} */
+    const entry = {
+      to: answer.from, toChar: peer.data.char, kind: answer.value, slot: answer.slot,
+      games: 0, id: "", position: "", description: "",
+    };
+    describe(entry, item);
+    reservations.push(entry);
+    reserved.set(item.gid, entry);
+    log("Keeping " + text);
+  };
+
+  /**
+   * Ask the other profiles about everything we don't need. No answer counts as a no.
+   * @param {boolean} lastChance - the items are sold after this
+   */
+  const offerItems = function (lastChance) {
+    if (!started || !peers.size) return;
+    const MockItem = require("../Modules/MockItem");
+    /** @type {{ item: ItemUnit, id: number, asked: string[] }[]} */
+    const open = [];
+    const free = config.maxReserved - reservations.length;
+
+    if (free > 0 || config.mode !== "on") {
+      getSpareItems().forEach(function (item) {
+        const asked = [];
+        let snapshot = null;
+        const id = offerId += 1;
+        peers.forEach(function (peer, profile) {
+          if (declined.has(item.gid + ":" + profile) || !isCandidate(item, peer)) return;
+          snapshot === null && (snapshot = MockItem.snapshot(item));
+          send(profile, { type: "offer", id: id, item: snapshot }) && asked.push(profile);
+        });
+        asked.length && open.push({ item: item, id: id, asked: asked });
+      });
+    }
+
+    if (open.length) {
+      Misc.poll(function () {
+        return open.every(function (offer) {
+          return offer.asked.every(profile => answers.has(offer.id + ":" + profile));
+        });
+      }, ANSWER_TIMEOUT, 25);
+    }
+
+    /** @type {{ item: ItemUnit, answer: SharingMessage }[]} */
+    const takers = [];
+    open.forEach(function (offer) {
+      /** @type {SharingMessage[]} */
+      const replies = [];
+      offer.asked.forEach(function (profile) {
+        const answer = answers.get(offer.id + ":" + profile);
+        if (!answer) return;
+        if (answer.value === "no") {
+          declined.add(offer.item.gid + ":" + profile);
+          declinedKinds.add([profile, offer.item.classid, offer.item.quality].join(":"));
+          return;
+        }
+        replies.push(answer);
+      });
+      replies.sort(compareAnswers);
+      replies.length && takers.push({ item: offer.item, answer: replies[0] });
+    });
+    answers.clear();
+
+    /** @type {Set<string>} */
+    const served = new Set();
+    takers
+      .sort(function (a, b) {
+        return compareAnswers(a.answer, b.answer);
+      })
+      .forEach(function (taker) {
+        const key = taker.answer.from + ":" + taker.answer.slot;
+        if (served.has(key) || (config.mode === "on" && reservations.length >= config.maxReserved)) return;
+        served.add(key);
+        reserve(taker.item, taker.answer);
+      });
+
+    lastChance && pickedForOthers.clear();
+    publish();
+  };
+
+  /**
+   * Final build items first, then the bigger gain
+   * @param {SharingMessage} a
+   * @param {SharingMessage} b
+   * @returns {number}
+   */
+  const compareAnswers = function (a, b) {
+    if (a.value !== b.value) return a.value === "final" ? -1 : 1;
+    return b.gain - a.gain;
+  };
+
+  /**
+   * Find the reserved items again after joining a game
+   * @param {SharingFile | null} file
+   */
+  const restoreReservations = function (file) {
+    reserved.clear();
+    reservations = [];
+    if (!file || file.char !== me.name || !Array.isArray(file.reservations)) return;
+    let wanted = file.reservations;
+    const owned = me.getItemsEx()
+      .filter(item => item.isInStorage)
+      .map(function (item) {
+        const info = { id: "", position: "", description: "" };
+        // @ts-ignore - only the describing part
+        describe(info, item);
+        return { gid: item.gid, info: info };
+      });
+
+    ["position", "description"].forEach(function (property) {
+      wanted = wanted.filter(function (entry) {
+        const index = owned.findIndex(function (el) {
+          return el.info.id === entry.id && el.info[property] === entry[property];
+        });
+        if (index === -1) return true;
+        reserved.set(owned.splice(index, 1)[0].gid, entry);
+        reservations.push(entry);
+        return false;
+      });
+    });
+  };
+
+  /** @param {number} gid */
+  const removeReservation = function (gid) {
+    const entry = reserved.get(gid);
+    reserved.delete(gid);
+    reservations = reservations.filter(el => el !== entry);
+  };
+
+  /**
+   * Drop reservations that were never collected, or whose character is gone
+   */
+  const expireReservations = function () {
+    Array.from(reserved.keys()).forEach(function (gid) {
+      const entry = reserved.get(gid);
+      const peer = peers.get(entry.to);
+      entry.games += 1;
+      if (entry.games > config.expireGames || !peer || peer.data.char !== entry.toChar) {
+        log("No longer keeping " + entry.id.split("|").last() + " for " + entry.to);
+        removeReservation(gid);
+      }
+    });
+  };
+
+  // #################### //
+  /* ##### Handover ##### */
+  // #################### //
+
+  /**
+   * @param {function(): any} check
+   * @param {number} timeout
+   * @param {string} char - stop waiting when this character leaves
+   * @returns {boolean}
+   */
+  const waitFor = function (check, timeout, char) {
+    const tick = getTickCount();
+    while (getTickCount() - tick < timeout) {
+      if (check()) return true;
+      if (!Misc.findPlayer(char)) return false;
+      delay(200);
+    }
+    return false;
+  };
+
+  /**
+   * @param {number} gid
+   * @returns {ItemUnit | false}
+   */
+  const findOnGround = function (gid) {
+    const item = Game.getItem(-1, -1, gid);
+    return !!item && item.onGroundOrDropping && item;
+  };
+
+  /**
+   * @param {number} gid
+   * @returns {boolean} true if we have it now
+   */
+  const pickUp = function (gid) {
+    const item = Misc.poll(() => findOnGround(gid), 3000, 100);
+    if (item && (Storage.Inventory.CanFit(item) || (me.sortInventory(), Storage.Inventory.CanFit(item)))) {
+      Pickit.pickItem(item, Pickit.Result.WANTED, "Sharing is Caring");
+    }
+    return !!me.getItem(-1, -1, gid);
+  };
+
+  /**
+   * Both sides run this at the act 1 stash: drop what the other one gets, then pick up what is ours
+   * @param {string} char
+   * @param {number} timeout - how long to wait for the other one to come to the stash
+   * @returns {boolean} false if the other one never came
+   */
+  const exchange = function (char, timeout) {
+    const partner = session.partner;
+    let lastCall = 0;
+
+    const met = waitFor(function () {
+      if (getTickCount() - lastCall > 2000 || !lastCall) {
+        lastCall = getTickCount();
+        send(partner, { type: "here" });
+      }
+      return session.here;
+    }, timeout, char);
+    if (!met) return false;
+
+    const given = [];
+    Array.from(reserved.keys()).forEach(function (gid) {
+      if (!String.isEqual(reserved.get(gid).to, partner)) return;
+      const item = me.getItem(-1, -1, gid);
+      if (!item) return;
+      dropped.add(gid);
+      item.drop() ? given.push(gid) : dropped.delete(gid);
+    });
+    me.cancelUIFlags();
+    send(partner, { type: "drop", gids: given });
+
+    if (waitFor(() => session.drop, Time.seconds(30), char)) {
+      const received = session.drop.gids.filter(pickUp);
+      send(partner, { type: "picked", gids: received });
+      received.forEach(function (gid) {
+        log("Got " + me.getItem(-1, -1, gid).prettyPrint + " from " + partner);
+      });
+    }
+
+    if (given.length) {
+      waitFor(() => session.picked, Time.seconds(45), char);
+      given.forEach(function (gid) {
+        dropped.delete(gid);
+        const name = reserved.get(gid).id.split("|").last();
+        // the message can get lost, so what counts is whether the item is still there
+        if (findOnGround(gid)) {
+          log(partner + " left " + name + (pickUp(gid) ? ", took it back" : ", failed to take it back"));
+          return;
+        }
+        log("Gave " + name + " to " + partner);
+        removeReservation(gid);
+      });
+    }
+
+    return true;
+  };
+
+  /**
+   * We are in town: serve the profile that joined us, if there is one
+   */
+  const serveGuest = function () {
+    if (!guest) return;
+    const peer = peers.get(guest.profile);
+
+    if (!peer || !Misc.findPlayer(peer.data.char)) {
+      // still loading or already gone again
+      if (!peer || getTickCount() - guest.tick > Time.minutes(1)) {
+        guest = null;
+        session = null;
+      }
+      return;
+    }
+
+    const act = me.act;
+    try {
+      if (Town.goToTown(1) && Town.move("stash")) {
+        exchange(peer.data.char, HOST_TIMEOUT);
+      }
+    } finally {
+      guest = null;
+      session = null;
+      dropped.clear();
+      me.act !== act && Town.goToTown(act);
+    }
+  };
+
+  /**
+   * Another profile is between two games and wants to join us
+   * @param {SharingMessage} message
+   */
+  const answerVisit = function (message) {
+    if (!isSharing() || !me.gameReady || !me.gamename || me.diff > message.difficulty) return;
+    if (guest && guest.profile !== message.from && getTickCount() - guest.tick < GUEST_TIMEOUT) return;
+    guest = { profile: message.from, tick: getTickCount() };
+    session = { partner: message.from, here: false, drop: null, picked: null };
+    send(message.from, { type: "host", game: me.gamename, password: me.gamepassword });
+  };
+
+  /**
+   * @param {number} mode
+   * @param {string} text
+   */
+  const onCopyData = function (mode, text) {
+    if (mode !== MODE) return;
+    /** @type {SharingMessage} */
+    let message;
+    try {
+      message = JSON.parse(text);
+    } catch (e) {
+      return;
+    }
+
+    switch (message.type) {
+    case "offer":
+      started && offers.push(message);
+
+      break;
+    case "answer":
+      answers.set(message.id + ":" + message.from, message);
+
+      break;
+    case "visit":
+      answerVisit(message);
+
+      break;
+    case "host":
+      invitation = message;
+
+      break;
+    case "here":
+      session && session.partner === message.from && (session.here = true);
+
+      break;
+    case "drop":
+      session && session.partner === message.from && (session.drop = message);
+
+      break;
+    case "picked":
+      session && session.partner === message.from && (session.picked = message);
+
+      break;
+    }
+  };
+
+  /** @returns {string[]} Out of game: profiles we have something for, or that have something for us */
+  const getPartners = function () {
+    const mine = readFile(filePath(me.profile));
+    if (!mine) return [];
+    const partners = mine.reservations.map(entry => entry.to);
+    (dopen("logs/").getFiles() || []).forEach(function (name) {
+      if (!name.startsWith(FILE_PREFIX) || !name.endsWith(".json")) return;
+      const data = readFile("logs/" + name);
+      if (!data || !data.profile || data.realm !== mine.realm) return;
+      data.reservations.some(function (entry) {
+        return String.isEqual(entry.to, me.profile) && entry.toChar === mine.char;
+      }) && partners.push(data.profile);
+    });
+    return partners.filter(function (profile, index) {
+      return partners.indexOf(profile) === index && isMember(profile) && !visited.has(profile);
+    });
+  };
+
+  return {
+    /** @returns {boolean} true if we spent time in another profile's game */
+    outOfGameCheck: function () {
+      if (!isEnabled() || config.mode !== "on" || Profile().type !== sdk.game.profiletype.Battlenet) return false;
+      const partners = getPartners();
+
+      try {
+        addEventListener("copydata", onCopyData);
+
+        for (let i = 0; i < partners.length; i += 1) {
+          const partner = partners[i];
+          const mine = readFile(filePath(me.profile));
+          visited.add(partner);
+          invitation = null;
+          if (!mine || !send(partner, { type: "visit", difficulty: mine.difficulty })) continue;
+          if (!Misc.poll(() => invitation && invitation.from === partner, ANSWER_TIMEOUT, 50)) continue;
+
+          D2Bot.printToConsole("Sharing is Caring: joining " + partner, sdk.colors.D2Bot.DarkGold);
+          D2Bot.updateStatus("Sharing is Caring: joining " + partner);
+          mine.visit = { partner: partner, game: invitation.game, time: Date.now() };
+          FileAction.write(filePath(me.profile), JSON.stringify(mine));
+          Starter.LocationEvents.openJoinGameWindow();
+          delay(1000);
+          me.blockMouse = true;
+          try {
+            joinGame(invitation.game, invitation.password);
+          } catch (e) {
+            console.error(e);
+          } finally {
+            me.blockMouse = false;
+          }
+
+          Misc.poll(() => me.ingame && me.gameReady, Time.seconds(15), 500);
+          while (me.ingame) {
+            delay(1000);
+          }
+
+          return true;
+        }
+      } finally {
+        removeEventListener("copydata", onCopyData);
+      }
+
+      visited.clear();
+      return false;
+    },
+
+    /** @returns {boolean} true if this was a visit in another profile's game */
+    inGameCheck: function () {
+      if (!isEnabled() || config.mode !== "on" || !me.realm) return false;
+      const mine = readFile(filePath(me.profile));
+      const visit = mine && mine.visit;
+      if (!visit || !String.isEqual(visit.game, me.gamename)) return false;
+      if (Date.now() - visit.time > Time.minutes(10)) return false;
+
+      try {
+        me.maxgametime = 0;
+        session = { partner: visit.partner, here: false, drop: null, picked: null };
+        addEventListener("copydata", onCopyData);
+        loadPeers();
+        restoreReservations(mine);
+        D2Bot.updateStatus("Sharing is Caring: visiting " + visit.partner);
+        const peer = peers.get(visit.partner);
+
+        if (peer && Misc.poll(() => Misc.findPlayer(peer.data.char), Time.seconds(10), 500)
+          && Town.goToTown(1) && Town.move("stash")) {
+          exchange(peer.data.char, GUEST_TIMEOUT) || log(visit.partner + " didn't come to the stash");
+        }
+      } catch (e) {
+        console.error(e);
+      } finally {
+        removeEventListener("copydata", onCopyData);
+        // the next normal game publishes the rest again
+        mine.visit = null;
+        mine.reservations = reservations;
+        FileAction.write(filePath(me.profile), JSON.stringify(mine));
+        delay(1000);
+        quit();
+      }
+
+      return true;
+    },
+
+    /**
+     * Called once per normal game by the main thread, after all pickit lines are loaded
+     */
+    start: function () {
+      if (started || !isEnabled() || !me.realm) return;
+
+      try {
+        loadPeers();
+        restoreReservations(readFile(filePath(me.profile)));
+        expireReservations();
+        publish();
+      } catch (e) {
+        console.error(e);
+        D2Bot.printToConsole("Sharing is Caring: failed to start, it is off for this game", sdk.colors.D2Bot.Red);
+        return;
+      }
+
+      started = true;
+      addEventListener("copydata", onCopyData);
+      // eslint-disable-next-line no-undef
+      const worker = typeof Worker === "object" && Worker || require("../../modules/Worker");
+      worker.runInBackground.SharingIsCaring = function () {
+        while (offers.length) {
+          answerOffer(offers.shift());
+        }
+        return true;
+      };
+      console.log("ÿc8Sharing is Caringÿc0 :: " + config.mode + ", other profiles: " + peers.size);
+    },
+
+    /**
+     * Start of every town visit
+     */
+    townVisit: function () {
+      if (!started || busy) return;
+      busy = true;
+
+      try {
+        loadPeers();
+        offerItems(false);
+
+        const info = AutoMule.getInfo();
+        if (info && info.muleInfo && Storage.Stash.UsedSpacePercent() >= info.muleInfo.usedStashTrigger) {
+          // don't let what we keep for others be the reason to mule
+          SharingIsCaring.release();
+        }
+
+        isSharing() && serveGuest();
+        publish();
+      } catch (e) {
+        console.error(e);
+      } finally {
+        busy = false;
+      }
+    },
+
+    /**
+     * Right before items are sold
+     */
+    beforeSelling: function () {
+      if (!started || busy) return;
+
+      try {
+        offerItems(true);
+      } catch (e) {
+        console.error(e);
+      }
+    },
+
+    /**
+     * @param {ItemUnit} item
+     * @returns {boolean} true if we keep it for another profile
+     */
+    keepItem: function (item) {
+      return !!item && reserved.has(item.gid);
+    },
+
+    /**
+     * Give up all reservations because we need the space
+     * @returns {boolean} true if there were any
+     */
+    release: function () {
+      if (!reserved.size) return false;
+      log("Out of space, no longer keeping " + reserved.size + " item(s) for others");
+      reserved.forEach(function (entry, gid) {
+        // don't offer them again in this game
+        peers.forEach((peer, profile) => declined.add(gid + ":" + profile));
+      });
+      reserved.clear();
+      reservations = [];
+      publish();
+      return true;
+    },
+
+    /**
+     * Last step of Pickit.checkItem
+     * @param {ItemUnit} item
+     * @param {{ result: PickitResult, line: string }} own - what our own rules say
+     * @returns {{ result: PickitResult, line: string }}
+     */
+    checkItem: function (item, own) {
+      if (!started && !dropped.size) return own;
+      if (dropped.has(item.gid)) return { result: Pickit.Result.UNWANTED, line: null };
+      if (own.result !== Pickit.Result.UNWANTED && own.result !== Pickit.Result.TRASH) return own;
+
+      if (!item.onGroundOrDropping) {
+        if (!pickedForOthers.has(item.gid)) return own;
+        // identify it, then keep it until the others were asked
+        return { result: item.identified ? Pickit.Result.WANTED : Pickit.Result.UNID, line: "Sharing is Caring" };
+      }
+
+      if (!groundMatches.has(item.gid)) {
+        groundMatches.set(item.gid, findGroundMatch(item));
+      }
+      const match = groundMatches.get(item.gid);
+      if (!match) return own;
+
+      if (config.mode !== "on") {
+        log("Would pick up " + item.name + " for " + match.peer + " (" + match.kind + ")", "pick" + item.gid);
+        return own;
+      }
+      if (reservations.length + pickedForOthers.size >= config.maxReserved) return own;
+      // never go to town to make room for a mere upgrade
+      if (match.kind === "upgrade" && !Storage.Inventory.CanFit(item)) return own;
+
+      return {
+        result: item.identified ? Pickit.Result.WANTED : Pickit.Result.UNID,
+        line: "Sharing is Caring: " + match.kind + " for " + match.peer
+      };
+    },
+
+    /**
+     * An item was picked up, called by Pickit.pickItem
+     * @param {number} gid
+     */
+    onPicked: function (gid) {
+      isSharing() && groundMatches.get(gid) && pickedForOthers.add(gid);
+    },
+
+    /**
+     * Compare the score of our own items with that of their copies, which is what other profiles judge by.
+     * Run it from the console or developer mode: SharingIsCaring.selfTest()
+     * @returns {boolean}
+     */
+    selfTest: function () {
+      const MockItem = require("../Modules/MockItem");
+      let failed = 0;
+      const items = me.getItemsEx().filter(item => item.identified && item.getItemType());
+      items.forEach(function (item) {
+        const copy = toItem(JSON.parse(JSON.stringify(MockItem.snapshot(item))));
+        [NTIP.GetTier, NTIP.GetMercTier, NTIP.GetSecondaryTier, Item.canEquip].forEach(function (score) {
+          const real = score.call(Item, item);
+          const mocked = score.call(Item, copy);
+          if (real === mocked) return;
+          failed += 1;
+          log("Self test: " + item.prettyPrint + " scores " + real + ", its copy " + mocked);
+        });
+      });
+      log("Self test: " + items.length + " items, " + failed + " differences");
+      return failed === 0;
+    },
+  };
+})();

@@ -134,6 +134,41 @@ add your pickit files here or uncomment the kolton nip already present.
 
 **A:** No, Kolbot does not work with d2r and SoloPlay runs using Kolbot. SoloPlay only works on diablo 2. 
 
+## Sharing is Caring
+
+Profiles that play at the same time hand each other the items their builds need. A profile only gives away what it doesn't need itself. It is off by default.
+
+### Setup
+
+1. Open `libs/SoloPlay/Settings/SharingConfig.js`. If it is missing, start any SoloPlay profile once.
+2. Set `mode` to `"log"`. The bots play as before and write what they would share to `logs/SharingLog.txt`.
+3. If you like what you see there, set `mode` to `"on"`.
+
+It needs a realm; single player characters can't join each other. The profiles must run on the same computer (or in the same container) and use the same realm, ladder, hardcore and expansion settings.
+
+### What is shared
+
+| | Final build items | Temporary upgrades |
+|---|---|---|
+| Picked up | rare, set and unique items on another profile's final build list | what the finder carries anyway, plus rare, set and unique items for the two weakest slots of another profile |
+| Receiver needs it if | it is on its final build list and it has nothing as good | it can wear it now and the tier is at least 30% higher |
+| Level of the receiver | any | 40 or higher |
+
+Runes, gems, jewels, runewords and bases are not shared. The limits can be changed in the config.
+
+### How it works
+
+1. **Wish list:** every profile writes what it is missing to `logs/Sharing.<profile>.json`.
+2. **Question:** before the finder sells an item, it asks the profiles that may want it. No answer within a second means no, and the item is sold as usual.
+3. **Reservation:** after a yes the finder stashes the item, at most 3 at a time. If nobody collected it after 3 games, or the space is needed, it is treated as a normal item again.
+4. **Handover:** whoever is between two games first joins the other one, if it has reached that difficulty. They meet at the stash in act 1 when the host is in town the next time. The guest waits up to 3 minutes.
+
+### With AutoMule
+
+- Items on `Config.AutoMule.Force` or `Config.AutoMule.Trigger` are muled and never offered.
+- Items only wanted by your own pickit files are offered first and muled if nobody needs them.
+- Reserved items are not muled. When both are due, muling comes first.
+
 ## Really Dumb Frequently Asked Questions
 ### **Q: Can I make my solo bots work together?**
 

@@ -303,6 +303,7 @@ Town.systemsKeep = function (item) {
     || Runewords.keepItem(item)
     || CraftingSystem.keepItem(item)
     || SoloWants.keepItem(item)
+    || SharingIsCaring.keepItem(item)
   );
 };
 
@@ -820,6 +821,7 @@ Town.clearInventory = function () {
     }
   }
 
+  SharingIsCaring.beforeSelling();
   /** @type {ItemUnit[]} */
   let sell = (Storage.Inventory.Compare(Config.Inventory) || []).filter(Town.wouldSell);
 
@@ -1072,6 +1074,7 @@ Town.doChores = function (repair = false, givenTasks = {}) {
   console.debug("doChores Inital Gold :: " + _startGold);
 
   !me.inTown && Town.goToTown();
+  SharingIsCaring.townVisit();
 
   // Burst of speed while in town
   if (Skill.canUse(sdk.skills.BurstofSpeed) && !me.getState(sdk.states.BurstofSpeed)) {

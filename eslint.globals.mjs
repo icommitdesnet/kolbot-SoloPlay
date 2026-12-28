@@ -31,6 +31,7 @@ export default {
   "NPCAction": "writable",
   "Quest": "writable",
   "SoloWants": "writable",
+  "SharingIsCaring": "writable",
   "AutoEquip": "writable",
   "Mercenary": "writable",
   "SetUp": "writable",

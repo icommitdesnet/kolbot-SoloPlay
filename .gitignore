@@ -17,5 +17,6 @@ Config/*
 !Config/Sorceress.js
 Settings/AdvancedSettings.js
 Settings/Settings.js
+Settings/SharingConfig.js
 OOG/StarterConfig.js
 /Modules/Mock.js

@@ -537,6 +537,7 @@ declare global {
   }
 
   interface Pickit {
+    checkItemOwn(unit: ItemUnit): { result: PickitResult; line: string };
     pickItem(
       unit: ItemUnit,
       status: PickitResult,
@@ -792,6 +793,89 @@ declare global {
     update(item: ItemUnit): boolean;
     ensureList(): void;
     checkSubrecipes(): boolean;
+  }
+
+  /** Settings/SharingConfig.js */
+  interface SharingConfig {
+    mode: "off" | "log" | "on";
+    profiles: string[];
+    maxReserved: number;
+    expireGames: number;
+    upgrades: { enabled: boolean; minLevel: number; minGain: number; soughtSlots: number };
+  }
+
+  /** An item one profile keeps for another. gids change between games, so it is described by the last four fields. */
+  interface SharingReservation {
+    to: string;
+    toChar: string;
+    kind: "final" | "upgrade";
+    slot: string;
+    /** Games of the finder since it was reserved */
+    games: number;
+    id: string;
+    position: string;
+    description: string;
+  }
+
+  /** logs/Sharing.<profile>.json, written only by the profile itself */
+  interface SharingFile {
+    profile: string;
+    char: string;
+    realm: string;
+    classid: number;
+    level: number;
+    strength: number;
+    dexterity: number;
+    /** Highest difficulty reached, 0 - 2 */
+    difficulty: number;
+    /** Pickit lines of the final build without an item for them */
+    lines: string[];
+    /** classids of the final charms still needed */
+    charms: number[];
+    /** Item types the leveling pickit gives a tier */
+    gearTypes: number[];
+    /** Item types others may pick up for our weak slots */
+    soughtTypes: number[];
+    reservations: SharingReservation[];
+    updated: number;
+    /** Set out of game: whose game we are about to join */
+    visit: { partner: string; game: string; time: number } | null;
+  }
+
+  interface SharingPeer {
+    data: SharingFile;
+    key: string;
+    rules: { rule: any[]; pickable: boolean }[];
+  }
+
+  interface SharingMessage {
+    type: "offer" | "answer" | "visit" | "host" | "here" | "drop" | "picked";
+    from?: string;
+    id?: number;
+    item?: MockItemSnapshot;
+    value?: "final" | "upgrade" | "no";
+    gain?: number;
+    slot?: string;
+    difficulty?: number;
+    game?: string;
+    password?: string;
+    gids?: number[];
+  }
+
+  // Value shape of the global `SharingIsCaring` const in SharingIsCaring.js (bound there via JSDoc @type).
+  interface SharingIsCaring {
+    outOfGameCheck(): boolean;
+    inGameCheck(): boolean;
+    start(): void;
+    townVisit(): void;
+    beforeSelling(): void;
+    keepItem(item: ItemUnit): boolean;
+    release(): boolean;
+    checkItem(
+      item: ItemUnit, own: { result: PickitResult; line: string }
+    ): { result: PickitResult; line: string };
+    onPicked(gid: number): void;
+    selfTest(): boolean;
   }
 
   namespace NPCAction {

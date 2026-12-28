@@ -91,7 +91,8 @@ AutoMule.getMuleItems = function () {
     return (AutoMule.cubingIngredient(item)
       || AutoMule.runewordIngredient(item)
       || AutoMule.utilityIngredient(item)
-      || SoloWants.keepItem(item));
+      || SoloWants.keepItem(item)
+      || SharingIsCaring.keepItem(item));
   };
 
   const checkTorchSystem = TorchSystem.getFarmers() && TorchSystem.isFarmer();

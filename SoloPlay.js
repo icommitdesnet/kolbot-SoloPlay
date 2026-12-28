@@ -208,7 +208,8 @@ function main () {
     || TorchSystem.inGameCheck()
     || Gambling.inGameCheck()
     || CraftingSystem.inGameCheck()
-    || SoloEvents.inGameCheck()) {
+    || SoloEvents.inGameCheck()
+    || SharingIsCaring.inGameCheck()) {
     return true;
   }
 
@@ -285,6 +286,7 @@ function main () {
   myPrint("start setup");
   const { nipItems, impossibleClassicBuilds, impossibleNonLadderBuilds } = require("./Modules/General");
   NTIP.buildList(nipItems.Quest, nipItems.General);
+  SharingIsCaring.start();
 
   try {
     if (impossibleClassicBuilds.includes(SetUp.finalBuild) && me.classic) {
