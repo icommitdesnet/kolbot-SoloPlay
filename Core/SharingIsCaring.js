@@ -166,13 +166,13 @@ const SharingIsCaring = (function () {
   };
 
   /**
+   * Whether it arrived can't be told: d2bsng's sendCopyData returns 0 for delivered messages too. Only an answer counts.
    * @param {string} profile
    * @param {SharingMessage} message
-   * @returns {boolean} false if the profile isn't running
    */
   const send = function (profile, message) {
     message.from = me.profile;
-    return !!sendCopyData(null, profile, MODE, JSON.stringify(message));
+    sendCopyData(null, profile, MODE, JSON.stringify(message));
   };
 
   // ########################################## //
@@ -902,7 +902,7 @@ const SharingIsCaring = (function () {
   const offerItems = function (lastChance) {
     if (!started) return;
     const MockItem = require("../Modules/MockItem");
-    /** @type {{ item: ItemUnit, id: number, asked: string[], offline: string[] }[]} */
+    /** @type {{ item: ItemUnit, id: number, asked: string[] }[]} */
     const open = [];
 
     if (config.mode !== "on" || canReserve(true) || canReserve(false)) {
@@ -911,21 +911,16 @@ const SharingIsCaring = (function () {
         offered.add(item.gid);
         /** @type {string[]} */
         const asked = [];
-        /** @type {string[]} */
-        const offline = [];
         let snapshot = null;
         const id = offerId += 1;
         peers.forEach(function (peer, profile) {
           if (!isWantedBy(item, peer)) return;
           snapshot === null && (snapshot = MockItem.snapshot(item));
-          if (!send(profile, { type: "offer", id: id, item: snapshot })) {
-            offline.push(profile);
-            return;
-          }
+          send(profile, { type: "offer", id: id, item: snapshot });
           asked.push(profile);
         });
-        if (asked.length || offline.length) {
-          open.push({ item: item, id: id, asked: asked, offline: offline });
+        if (asked.length) {
+          open.push({ item: item, id: id, asked: asked });
         } else if (pickedForOthers.has(item.gid)) {
           log("Asked nobody about " + item.prettyPrint + ", no pickit line matches anymore");
         }
@@ -945,7 +940,8 @@ const SharingIsCaring = (function () {
     open.forEach(function (offer) {
       /** @type {SharingMessage[]} */
       const replies = [];
-      const results = offer.offline.map(profile => profile + " not running");
+      /** @type {string[]} */
+      const results = [];
       offer.asked.forEach(function (profile) {
         const answer = answers.get(offer.id + ":" + profile);
         results.push(profile + " " + (answer ? answer.value : "no answer"));
@@ -1282,7 +1278,8 @@ const SharingIsCaring = (function () {
           const mine = readFile(filePath(me.profile));
           visited.add(partner);
           invitation = null;
-          if (!mine || !send(partner, { type: "visit", difficulty: mine.difficulty })) continue;
+          if (!mine) continue;
+          send(partner, { type: "visit", difficulty: mine.difficulty });
           if (!Misc.poll(() => invitation && invitation.from === partner, ANSWER_TIMEOUT, 50)) continue;
 
           D2Bot.printToConsole("Sharing is Caring: joining " + partner, sdk.colors.D2Bot.DarkGold);
