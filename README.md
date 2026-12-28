@@ -224,7 +224,7 @@ If they miss each other, the item stays reserved and they try again between late
 | `Keeping ... for ...` / `No longer keeping ...` | reserved / reservation ended |
 | `Between two games, profiles to visit: ...` | who has something for us, or gets something from us |
 | `Visiting ... in ...` | joining as a guest |
-| `Gave ... to ...` / `Got ... from ...` | handed over / received |
+| `Gave ... to ...` / `Got ... from ...` | handed over / received, also shown in the manager's console |
 | `... didn't come to the stash` | the host left its game or didn't come to town in time |
 | `Couldn't publish ...` | our file wasn't updated, with the error behind it. The next town visit tries again |
 | `... failed: ...` | an error in another step, with the place in the code. Each error is logged once per game |

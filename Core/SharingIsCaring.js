@@ -178,6 +178,15 @@ const SharingIsCaring = (function () {
   };
 
   /**
+   * Write it to the log and to the manager's console
+   * @param {string} text
+   */
+  const announce = function (text) {
+    log(text);
+    D2Bot.printToConsole("Sharing is Caring: " + text, sdk.colors.D2Bot.DarkGold);
+  };
+
+  /**
    * The console is only visible in the game window, so errors go to the log too, each one once per game
    * @param {string} what - what didn't work
    * @param {Error} error
@@ -1239,7 +1248,7 @@ const SharingIsCaring = (function () {
       const received = session.drop.gids.filter(pickUp);
       send(partner, { type: "picked", gids: received });
       received.forEach(function (gid) {
-        log("Got " + me.getItem(-1, -1, gid).prettyPrint.trim() + " from " + partner);
+        announce("Got " + me.getItem(-1, -1, gid).prettyPrint.trim() + " from " + partner);
       });
     }
 
@@ -1253,7 +1262,7 @@ const SharingIsCaring = (function () {
           log(partner + " left " + name + (pickUp(gid) ? ", took it back" : ", failed to take it back"));
           return;
         }
-        log("Gave " + name + " to " + partner);
+        announce("Gave " + name + " to " + partner);
         removeReservation(gid);
       });
     }
