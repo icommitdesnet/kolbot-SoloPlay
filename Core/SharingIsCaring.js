@@ -615,9 +615,9 @@ const SharingIsCaring = (function () {
   };
 
   /**
-   * How much better the item is than what we wear, 0.3 = 30%
+   * How much better or worse the item is than what we wear, 0.3 = 30% better, -0.3 = 30% worse
    * @param {ItemUnit} item
-   * @returns {number}
+   * @returns {number | null} null if none of our pickit lines gives it a tier
    */
   const getGain = function (item) {
     const isRing = item.itemType === sdk.items.type.Ring;
@@ -627,8 +627,19 @@ const SharingIsCaring = (function () {
       let current = Math.max(isRing ? worn.tierScore : worn.tier, 1);
       bothHands && (current += Math.max(me.equipped.get(sdk.body.LeftArm).tier, 0));
       const tier = isRing ? tierscore(item, 1, loc) : NTIP.GetTier(item);
-      return Math.max(best, Math.min((tier - current) / current, 99));
-    }, 0);
+      if (tier <= 0) return best;
+      const gain = Math.min((tier - current) / current, 99);
+      return best === null ? gain : Math.max(best, gain);
+    }, null);
+  };
+
+  /**
+   * @param {number} gain
+   * @returns {string} e.g. +32% or -15%
+   */
+  const formatGain = function (gain) {
+    const percent = Math.round(gain * 100);
+    return (percent > 0 ? "+" : "") + percent + "%";
   };
 
   /**
@@ -659,11 +670,11 @@ const SharingIsCaring = (function () {
   /**
    * Do we need this item another profile found?
    * @param {ItemUnit} item
-   * @returns {{ value: "final" | "upgrade" | "no", gain: number, slot: string }}
+   * @returns {{ value: "final" | "upgrade" | "no", gain: number, slot: string, detail: string }} detail is for the log
    */
   const evaluate = function (item) {
     const slot = getSlot(item);
-    const result = { value: "no", gain: 0, slot: slot };
+    const result = { value: "no", gain: 0, slot: slot, detail: "" };
 
     if (isRune(item)) {
       const missing = getMissingRunes().get(item.classid) || 0;
@@ -681,14 +692,23 @@ const SharingIsCaring = (function () {
       return result;
     }
 
-    if (isPromised(slot)) return result;
+    const wearable = item.isCharm || Item.canEquip(item);
+    if (!item.isCharm) {
+      const gain = getGain(item);
+      result.gain = gain || 0;
+      result.detail = (gain === null ? "no tier" : formatGain(gain)) + (wearable ? "" : ", can't wear it");
+    }
+
+    if (isPromised(slot)) {
+      result.detail += (result.detail ? ", " : "") + "slot already promised";
+      return result;
+    }
 
     if (item.isCharm) {
       getOpenCharms(item).length && (result.value = "final");
       return result;
     }
 
-    result.gain = getGain(item);
     const isFinal = getFinalLines().some(function (line) {
       return matchesRule(item, line.rule);
     });
@@ -702,9 +722,8 @@ const SharingIsCaring = (function () {
     } else if (config.upgrades.enabled
       && me.charlvl >= config.upgrades.minLevel
       && result.gain >= config.upgrades.minGain
-      && Item.canEquip(item)
-      && Item.autoEquipCheck(item)) {
-      result.value = "upgrade";
+      && wearable) {
+      Item.autoEquipCheck(item) ? result.value = "upgrade" : result.detail += ", autoequip refuses it";
     }
 
     return result;
@@ -726,15 +745,17 @@ const SharingIsCaring = (function () {
 
   /** @param {SharingMessage} offer */
   const answerOffer = function (offer) {
-    let result = { value: "no", gain: 0, slot: "" };
+    let result = { value: "no", gain: 0, slot: "", detail: "error" };
     try {
       result = evaluate(toItem(offer.item));
     } catch (e) {
-      console.error(e);
+      logError("Couldn't judge an offered item", e);
     }
     // in log mode nothing arrives, so the slot stays open
     result.value !== "no" && config.mode === "on" && accepted.set(result.slot, getTickCount());
-    send(offer.from, { type: "answer", id: offer.id, value: result.value, gain: result.gain, slot: result.slot });
+    send(offer.from, {
+      type: "answer", id: offer.id, value: result.value, gain: result.gain, slot: result.slot, detail: result.detail
+    });
   };
 
   const answerOffers = function () {
@@ -958,7 +979,7 @@ const SharingIsCaring = (function () {
   const reserve = function (item, answer) {
     const peer = peers.get(answer.from);
     const text = item.prettyPrint.trim() + " for " + answer.from + " (" + answer.value
-      + (answer.gain ? ", +" + Math.round(answer.gain * 100) + "%" : "") + ")";
+      + (answer.gain ? ", " + formatGain(answer.gain) : "") + ")";
 
     if (config.mode !== "on") {
       log("Would share " + text, "share" + item.gid);
@@ -1027,7 +1048,8 @@ const SharingIsCaring = (function () {
       const results = [];
       offer.asked.forEach(function (profile) {
         const answer = answers.get(offer.id + ":" + profile);
-        results.push(profile + " " + (answer ? answer.value : "no answer"));
+        const detail = answer && answer.detail ? " (" + answer.detail + ")" : "";
+        results.push(profile + " " + (answer ? answer.value : "no answer") + detail);
         if (!answer) return;
         if (answer.value === "no") {
           // bases differ by their sockets, so the next one may fit

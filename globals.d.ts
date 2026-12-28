@@ -853,7 +853,10 @@ declare global {
     id?: number;
     item?: MockItemSnapshot;
     value?: "final" | "upgrade" | "no";
+    /** 0.3 = 30% better than what the receiver wears, negative if it is worse */
     gain?: number;
+    /** Only for the log of the finder: the gain and why it was refused */
+    detail?: string;
     /** Set by the finder: how many answers came before this one */
     order?: number;
     slot?: string;
