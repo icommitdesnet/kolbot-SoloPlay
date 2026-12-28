@@ -28,7 +28,7 @@ const SharingIsCaring = (function () {
    */
   const PEER_MAX_AGE = Time.minutes(24 * 60);
   /**
-   * Unidentified finds from areas this far below the receiver's level aren't worth picking up
+   * Items for the time being with an item level this far below our level aren't worth picking up
    */
   const MAX_ILVL_GAP = 25;
 
@@ -75,7 +75,7 @@ const SharingIsCaring = (function () {
   let reservations = [];
   /** @type {Map<number, SharingReservation>} Reserved items in this game */
   const reserved = new Map();
-  /** @type {Map<number, { peer: string, kind: SharingWant["kind"] } | null>} Matches of items on the ground */
+  /** @type {Map<number, string | null>} Item on the ground -> a profile that might want it */
   const groundMatches = new Map();
   /** @type {Map<number, boolean>} Items only picked up for others that nobody was asked about yet -> is it a rune */
   const pickedForOthers = new Map();
@@ -84,7 +84,7 @@ const SharingIsCaring = (function () {
   /** @type {Set<number>} Items the others were already asked about. Everything gets one chance, when it is found. */
   const offered = new Set();
   /** @type {Set<string>} "profile:classid:quality" that got a no, so more of the same aren't picked up */
-  const declinedKinds = new Set();
+  const declined = new Set();
   /** @type {Set<string>} */
   const logged = new Set();
   /** @type {Map<string, number>} Slot -> tick of our last yes */
@@ -500,6 +500,21 @@ const SharingIsCaring = (function () {
   };
 
   /**
+   * Add what we can wear to the line, so that the finder doesn't have to know what the line is for
+   * @param {string} line - from toSharedLine
+   * @returns {string}
+   */
+  const addRequirements = function (line) {
+    const parts = line.split("#");
+    parts[0] = "(" + parts[0].trim() + ")"
+      + " && [levelreq] <= " + me.charlvl
+      + " && [strreq] <= " + me.trueStr
+      + " && [dexreq] <= " + me.trueDex
+      + " && [level] >= " + Math.max(me.charlvl - MAX_ILVL_GAP, 1);
+    return parts.join(" #");
+  };
+
+  /**
    * The pickit lines for the bases we want. Which file a line comes from isn't always known, so go by its text.
    * @returns {string[]}
    */
@@ -538,35 +553,23 @@ const SharingIsCaring = (function () {
   };
 
   /**
-   * Our wish list: the pickit lines of everything others can find for us
-   * @returns {SharingWant[]}
+   * Our wish list: the pickit lines of everything others can find for us. It only says what we want, how to handle an
+   * item is up to the finder.
+   * @returns {string[]}
    */
   const getWants = function () {
-    /** @type {SharingWant[]} */
-    const wants = [];
-    /** @type {Set<string>} */
-    const known = new Set();
-    /**
-     * @param {SharingWant["kind"]} kind
-     * @param {string[]} lines
-     */
-    const add = function (kind, lines) {
-      lines.map(toSharedLine).forEach(function (line) {
-        if (known.has(line)) return;
-        known.add(line);
-        wants.push({ kind: kind, line: line });
-      });
-    };
-
-    add("final", getOpenLines());
-    add("rune", Array.from(getMissingRunes().keys()).map(function (classid) {
+    const runes = Array.from(getMissingRunes().keys()).map(function (classid) {
       return "[name] == " + Object.keys(NTIPAliasClassID).find(function (alias) {
         return alias.endsWith("rune") && NTIPAliasClassID[alias] === classid;
       });
-    }));
-    add("base", getBaseLines());
-    add("upgrade", getUpgradeLines());
-    return wants;
+    });
+    return Array.from(new Set([].concat(
+      getOpenLines().map(toSharedLine),
+      runes,
+      // no requirements, a base may be for the merc
+      getBaseLines().map(toSharedLine),
+      getUpgradeLines().map(toSharedLine).map(addRequirements)
+    )));
   };
 
   /**
@@ -712,7 +715,7 @@ const SharingIsCaring = (function () {
       }
 
       // the wish list of an older version can't be read, but what is reserved stays valid
-      data.wants = data.wants || [];
+      data.wants = (data.wants || []).filter(line => typeof line === "string");
 
       const known = peers.get(data.profile);
       const key = JSON.stringify(data.wants);
@@ -721,11 +724,9 @@ const SharingIsCaring = (function () {
         key: key,
         rules: known && known.key === key
           ? known.rules
-          : data.wants.map(function (want) {
-            const rule = NTIP.ParseLineInt(want.line, { line: 1, file: name, string: want.line });
-            // lines without a quality would match nearly everything on the ground
-            const pickable = want.kind === "rune" || want.line.includes("[quality]");
-            return rule ? { rule: rule, kind: want.kind, pickable: pickable } : null;
+          : data.wants.map(function (line) {
+            const rule = NTIP.ParseLineInt(line, { line: 1, file: name, string: line });
+            return rule ? { rule: rule, hasQuality: line.includes("[quality]") } : null;
           }).filter(function (entry) {
             return !!entry;
           }),
@@ -764,10 +765,6 @@ const SharingIsCaring = (function () {
       profile: me.profile,
       char: me.name,
       realm: getRealmKey(),
-      classid: me.classid,
-      level: me.charlvl,
-      strength: me.trueStr,
-      dexterity: me.trueDex,
       difficulty: Math.max(sdk.difficulty.Difficulties.indexOf(me.data.highestDifficulty), me.diff),
       wants: getWants(),
       // several kinds of final charms share a classid
@@ -796,41 +793,19 @@ const SharingIsCaring = (function () {
   };
 
   /**
+   * Is the item on the wish list of another profile?
    * @param {ItemUnit} item
    * @param {SharingPeer} peer
    * @returns {boolean}
    */
-  const canUse = function (item, peer) {
-    const charclass = getItemClass(item);
-    return item.lvlreq <= peer.data.level
-      && item.strreq <= peer.data.strength
-      && item.dexreq <= peer.data.dexterity
-      && (charclass === 255 || charclass === peer.data.classid);
-  };
-
-  /**
-   * What another profile might want the item for, judged by its file alone
-   * @param {ItemUnit} item
-   * @param {SharingPeer} peer
-   * @returns {SharingWant["kind"] | null}
-   */
-  const getWantedKind = function (item, peer) {
+  const isWantedBy = function (item, peer) {
     const onGround = item.onGroundOrDropping;
-    if (item.isCharm) return !onGround && peer.data.charms.includes(item.classid) ? "final" : null;
-
-    const rune = isRune(item);
-    const base = isSocketedBase(item);
-    // the requirements of a base don't count, it may be for the merc
-    const upgrade = !rune && config.upgrades.enabled && canUse(item, peer)
-      && (!onGround || item.ilvl >= peer.data.level - MAX_ILVL_GAP);
-    // the list starts with the final build
-    const match = peer.rules.find(function (entry) {
-      if ((entry.kind === "rune") !== rune) return false;
-      if (entry.kind === "base" && !base) return false;
-      if (entry.kind === "upgrade" && !upgrade) return false;
-      return (!onGround || entry.pickable) && matchesRule(item, entry.rule);
+    if (item.isCharm) return !onGround && peer.data.charms.includes(item.classid);
+    // lines without a quality would match nearly everything on the ground, runes always have the same
+    const anyLine = !onGround || isRune(item);
+    return peer.rules.some(function (entry) {
+      return (anyLine || entry.hasQuality) && matchesRule(item, entry.rule);
     });
-    return match ? match.kind : null;
   };
 
   /**
@@ -845,23 +820,13 @@ const SharingIsCaring = (function () {
   /**
    * Someone who might want an item on the ground
    * @param {ItemUnit} item
-   * @returns {{ peer: string, kind: SharingWant["kind"] } | null}
+   * @returns {string | null} profile
    */
   const findGroundMatch = function (item) {
-    /** @type {{ peer: string, kind: SharingWant["kind"] } | null} */
-    let match = null;
-    if (isMagicClassItem(item)) return match;
-
-    peers.forEach(function (peer, profile) {
-      if (match && match.kind === "final") return;
-      if (declinedKinds.has([profile, item.classid, item.quality].join(":"))) return;
-      const kind = getWantedKind(item, peer);
-      if (kind && (!match || kind === "final")) {
-        match = { peer: profile, kind: kind };
-      }
-    });
-
-    return match;
+    if (isMagicClassItem(item)) return null;
+    return Array.from(peers.keys()).find(function (profile) {
+      return !declined.has([profile, item.classid, item.quality].join(":")) && isWantedBy(item, peers.get(profile));
+    }) || null;
   };
 
   /** @returns {ItemUnit[]} Items we have but don't need ourselves */
@@ -921,7 +886,7 @@ const SharingIsCaring = (function () {
 
     /** @type {SharingReservation} */
     const entry = {
-      to: answer.from, toChar: peer.data.char, kind: answer.value, slot: answer.slot,
+      to: answer.from, toChar: peer.data.char, slot: answer.slot,
       games: 0, id: "", position: "", description: "",
     };
     describe(entry, item);
@@ -937,7 +902,7 @@ const SharingIsCaring = (function () {
   const offerItems = function (lastChance) {
     if (!started) return;
     const MockItem = require("../Modules/MockItem");
-    /** @type {{ item: ItemUnit, id: number, asked: string[], forBase: string[] }[]} */
+    /** @type {{ item: ItemUnit, id: number, asked: string[] }[]} */
     const open = [];
 
     if (config.mode !== "on" || canReserve(true) || canReserve(false)) {
@@ -946,19 +911,15 @@ const SharingIsCaring = (function () {
         offered.add(item.gid);
         /** @type {string[]} */
         const asked = [];
-        /** @type {string[]} */
-        const forBase = [];
         let snapshot = null;
         const id = offerId += 1;
         peers.forEach(function (peer, profile) {
-          const kind = getWantedKind(item, peer);
-          if (!kind) return;
+          if (!isWantedBy(item, peer)) return;
           snapshot === null && (snapshot = MockItem.snapshot(item));
           if (!send(profile, { type: "offer", id: id, item: snapshot })) return;
           asked.push(profile);
-          kind === "base" && forBase.push(profile);
         });
-        asked.length && open.push({ item: item, id: id, asked: asked, forBase: forBase });
+        asked.length && open.push({ item: item, id: id, asked: asked });
       });
     }
 
@@ -979,9 +940,9 @@ const SharingIsCaring = (function () {
         const answer = answers.get(offer.id + ":" + profile);
         if (!answer) return;
         if (answer.value === "no") {
-          // the lines for bases say exactly what is needed, so the next one may fit
-          if (!offer.forBase.includes(profile)) {
-            declinedKinds.add([profile, offer.item.classid, offer.item.quality].join(":"));
+          // bases differ by their sockets, so the next one may fit
+          if (!isSocketedBase(offer.item)) {
+            declined.add([profile, offer.item.classid, offer.item.quality].join(":"));
           }
           return;
         }
@@ -1496,16 +1457,16 @@ const SharingIsCaring = (function () {
       if (!match) return own;
 
       if (config.mode !== "on") {
-        log("Would pick up " + item.name + " for " + match.peer + " (" + match.kind + ")", "pick" + item.gid);
+        log("Would pick up " + item.name + " for " + match, "pick" + item.gid);
         return own;
       }
       if (!canReserve(isRune(item), true)) return own;
-      // never go to town to make room for a mere upgrade or a base
-      if (["upgrade", "base"].includes(match.kind) && !Storage.Inventory.CanFit(item)) return own;
+      // only runes are worth a trip to town to make room
+      if (!isRune(item) && !Storage.Inventory.CanFit(item)) return own;
 
       return {
         result: item.identified ? Pickit.Result.WANTED : Pickit.Result.UNID,
-        line: "Sharing is Caring: " + match.kind + " for " + match.peer
+        line: "Sharing is Caring: for " + match
       };
     },
 

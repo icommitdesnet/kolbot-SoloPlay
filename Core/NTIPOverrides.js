@@ -18,6 +18,8 @@ includeIfNotIncluded("SoloPlay/Core/PrototypeOverrides.js");
 NTIPAliasStat["addfireskills"] = [sdk.stats.ElemSkill, 1];
 NTIPAliasStat["plusskillwhirlwind"] = [sdk.stats.NonClassSkill, sdk.skills.Whirlwind];
 NTIP.MAX_TIER = 100000;
+// level needed to wear the item, [level] is the item level
+NTIP._props.set("levelreq", "item.lvlreq");
 
 /** @constructor */
 function NTIPList () {

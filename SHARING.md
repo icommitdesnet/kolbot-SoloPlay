@@ -45,14 +45,16 @@ Runen für Würfelrezepte oder zum Sockeln anderer Items zählen nicht als Bedar
 
 Jeder Bot schreibt nach `logs/Sharing.<Profil>.json`, was er sucht, und zwar als Pickit-Zeilen, so wie SoloPlay sie für ihn geladen hat:
 
-| Art (`kind`) | Zeilen | ab Level |
-|---|---|---|
-| `final` | Final-Build, solange er kein passendes Item hat | jedem |
-| `rune` | Runen, die ihm für Runenwörter fehlen | jedem |
-| `base` | gesockelte Basen für Runenwörter, für die er noch keine hat | 40 |
-| `upgrade` | alle Ausrüstung, die er beim Leveln tragen würde | 40 |
+| Zeilen für | ab Level |
+|---|---|
+| Final-Build, solange er kein passendes Item hat | jedem |
+| Runen, die ihm für Runenwörter fehlen | jedem |
+| gesockelte Basen für Runenwörter, für die er noch keine hat | 40 |
+| alle Ausrüstung, die er beim Leveln tragen würde | 40 |
 
-Werte wie Level oder Schwierigkeitsgrad stehen schon ausgerechnet in den Zeilen. Der Tier steht nicht darin, den berechnet der Empfänger selbst. Nicht auf der Liste stehen Tränke und anderer Verbrauch, Quest-Items, Zutaten für den Würfel und die Zeilen aus `.nip`-Dateien. Final-Charms stehen in einem eigenen Feld.
+In der Datei steht nur, was er sucht, nicht wofür. Wie ein Item behandelt wird, entscheidet der Finder am Item selbst.
+
+Werte wie Level oder Schwierigkeitsgrad stehen schon ausgerechnet in den Zeilen. Bei der Ausrüstung zum Leveln stehen auch die Grenzen darin, die er tragen kann: Level, Stärke, Geschick und ein Item-Level höchstens 25 unter seinem Level. Der Tier steht nicht darin, den berechnet der Empfänger selbst. Nicht auf der Liste stehen Tränke und anderer Verbrauch, Quest-Items, Zutaten für den Würfel und die Zeilen aus `.nip`-Dateien. Final-Charms stehen in einem eigenen Feld.
 
 Die anderen lesen die Listen beim Spielstart und bei jedem Stadtbesuch.
 
@@ -60,10 +62,9 @@ Die anderen lesen die Listen beim Spielstart und bei jedem Stadtbesuch.
 
 Der Finder hebt auf, was auf eine Zeile eines anderen passt, auch unidentifiziert, wenn es noch passen könnte. Damit er nicht alles mitnimmt, gilt:
 
-- **Upgrades** nur, wenn der andere sie tragen kann (Klasse, Level, Stärke, Geschick) und der Fundort nicht zu weit unter seinem Level liegt.
-- **Für Upgrades und Basen** geht er nie extra in die Stadt, um Platz zu schaffen.
+- **Nur für Runen** geht er extra in die Stadt, um Platz zu schaffen. Alles andere nimmt er nur mit, wenn es ins Inventar passt.
 - **Höchstens 3 Items und 5 Runen** für andere gleichzeitig, reservierte und noch nicht angebotene zusammen.
-- **Nach einem Nein** hebt er dieselbe Sorte (gleiches Grund-Item, gleiche Qualität) in diesem Spiel für diesen Bot nicht mehr auf. Das gilt nicht für Basen, weil deren Zeilen die Werte genau vorgeben.
+- **Nach einem Nein** hebt er dieselbe Sorte (gleiches Grund-Item, gleiche Qualität) in diesem Spiel für diesen Bot nicht mehr auf. Das gilt nicht für gesockelte Basen, weil die nächste eine andere Sockelzahl haben kann.
 
 So hebt ein Barbar einen seltenen Sorc-Orb auf, einen magischen aber nicht. Charms bietet er nur an, wenn er sie ohnehin schon hat.
 

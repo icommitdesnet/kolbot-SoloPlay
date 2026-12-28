@@ -809,7 +809,6 @@ declare global {
   interface SharingReservation {
     to: string;
     toChar: string;
-    kind: "final" | "upgrade";
     slot: string;
     /** Games of the finder since it was reserved */
     games: number;
@@ -825,25 +824,15 @@ declare global {
     eth: number;
   }
 
-  /** A pickit line of the profile without its tier part, me.* is replaced by the values */
-  interface SharingWant {
-    kind: "final" | "rune" | "base" | "upgrade";
-    line: string;
-  }
-
   /** logs/Sharing.<profile>.json, written only by the profile itself */
   interface SharingFile {
     profile: string;
     char: string;
     realm: string;
-    classid: number;
-    level: number;
-    strength: number;
-    dexterity: number;
     /** Highest difficulty reached, 0 - 2 */
     difficulty: number;
-    /** What others can find for the profile, the final build comes first */
-    wants: SharingWant[];
+    /** Pickit lines of what others can find for the profile, without the tier. me.* is replaced by the values. */
+    wants: string[];
     /** classids of the final charms still needed */
     charms: number[];
     reservations: SharingReservation[];
@@ -855,7 +844,7 @@ declare global {
   interface SharingPeer {
     data: SharingFile;
     key: string;
-    rules: { rule: any[]; kind: SharingWant["kind"]; pickable: boolean }[];
+    rules: { rule: any[]; hasQuality: boolean }[];
   }
 
   interface SharingMessage {
