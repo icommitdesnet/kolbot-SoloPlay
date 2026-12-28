@@ -87,9 +87,12 @@ Nach einem Ja behält der Finder das Item: Es wird weder verkauft noch gemult. J
 - der Finder den Platz braucht oder
 - der Charakter des Empfängers ersetzt wurde.
 
+Bei Runen endet sie auch, wenn der Finder die Rune inzwischen selbst für ein Runenwort braucht oder sie nicht mehr auf der Wunschliste des Empfängers steht. Geprüft wird beim Spielstart, bei jedem Stadtbesuch und direkt vor der Übergabe.
+
 ### 5. Übergeben
 
 1. Wer von beiden zuerst zwischen zwei Spielen ist, tritt als Gast dem Spiel des anderen bei. Das gilt auch direkt nach dem Start des Profils. Er muss dessen Schwierigkeitsgrad schon erreicht haben.
+   Vor dem Beitritt wartet er wie ein Follower-Bot: nach einem Spiel mindestens 5 Sekunden (`JoinGameDelay` in `StarterConfig.js` ist darin enthalten), dazu das `JoinDelay` des Profils, falls es in `AdvancedConfig.js` eines hat. Direkt nach dem Start des Profils zählt nur das `JoinDelay`.
 2. Der Gast wartet an der Truhe in Akt 1, höchstens 3 Minuten.
 3. Der Gastgeber bricht nichts ab. Er kommt bei seinem nächsten Stadtbesuch dazu und wartet höchstens 20 Sekunden.
 4. Beide legen ab, was für den anderen reserviert ist, und heben auf, was für sie bestimmt ist. Es geht also in beide Richtungen.
@@ -126,7 +129,7 @@ Ein Barbar (Level 45) findet einen seltenen Orb. Bei der Sorc (Level 48) steht e
 | `… asks to visit us: …` | beim Gastgeber: eingeladen oder abgelehnt, mit Grund |
 | `Visiting … in …` / `Failed to join …` | tritt dem Spiel bei / Beitritt gescheitert |
 | `… didn't come to the stash` | Treffen gescheitert |
-| `No longer keeping …` | Reservierung verfallen |
+| `No longer keeping …` | Reservierung verfallen, bei Runen mit Grund: selbst gebraucht (`we need it ourselves`) oder nicht mehr gewünscht (`it isn't on its wish list anymore`) |
 | `Out of space, …` | Reservierungen wegen Platzmangel aufgegeben |
 | `Would share …` / `Would pick up …` | nur im Modus `"log"`: wäre geteilt / aufgehoben worden |
 

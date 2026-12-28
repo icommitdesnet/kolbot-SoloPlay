@@ -108,8 +108,12 @@ const SharingIsCaring = (function () {
   let session = null;
   /** @type {SharingMessage | null} Out of game: the game we may join */
   let invitation = null;
+  /** @type {string[]} As a guest: the wish list of our last game, no pickit lines are loaded during a visit */
+  let guestWants = [];
   /** @type {Set<string>} Out of game: profiles already tried since our last game */
   const visited = new Set();
+  /** Out of game: when we came back from the last visit, 0 if there was none since the window started */
+  let lastVisitTick = 0;
 
   /**
    * @param {string} profile
@@ -557,16 +561,22 @@ const SharingIsCaring = (function () {
   };
 
   /**
+   * @param {number} classid
+   * @returns {string} the line for this rune in a wish list
+   */
+  const getRuneLine = function (classid) {
+    return "[name] == " + Object.keys(NTIPAliasClassID).find(function (alias) {
+      return alias.endsWith("rune") && NTIPAliasClassID[alias] === classid;
+    });
+  };
+
+  /**
    * Our wish list: the pickit lines of everything others can find for us. It only says what we want, how to handle an
    * item is up to the finder.
    * @returns {string[]}
    */
   const getWants = function () {
-    const runes = Array.from(getMissingRunes().keys()).map(function (classid) {
-      return "[name] == " + Object.keys(NTIPAliasClassID).find(function (alias) {
-        return alias.endsWith("rune") && NTIPAliasClassID[alias] === classid;
-      });
-    });
+    const runes = Array.from(getMissingRunes().keys()).map(getRuneLine);
     return Array.from(new Set([].concat(
       getOpenLines().map(toSharedLine),
       runes,
@@ -1075,6 +1085,31 @@ const SharingIsCaring = (function () {
     });
   };
 
+  /**
+   * Stop keeping runes that we need ourselves by now, or that the other one doesn't want anymore
+   */
+  const releaseRunes = function () {
+    Array.from(reserved.keys()).forEach(function (gid) {
+      const item = me.getItem(-1, -1, gid);
+      if (!item || !isRune(item)) return;
+      const entry = reserved.get(gid);
+      const peer = peers.get(entry.to);
+      const line = getRuneLine(item.classid);
+      let reason = "";
+
+      // asked again for every rune: one that was released counts as ours
+      if (started ? getMissingRunes().has(item.classid) : guestWants.includes(line)) {
+        reason = "we need it ourselves";
+        guestWants = guestWants.filter(want => want !== line);
+      } else if (peer && !peer.data.wants.includes(line)) {
+        reason = "it isn't on its wish list anymore";
+      }
+      if (!reason) return;
+      log("No longer keeping " + entry.id.split("|").last() + " for " + entry.to + ", " + reason);
+      removeReservation(gid);
+    });
+  };
+
   // #################### //
   /* ##### Handover ##### */
   // #################### //
@@ -1134,6 +1169,10 @@ const SharingIsCaring = (function () {
       return session.here;
     }, timeout, char);
     if (!met) return false;
+
+    // a lot can happen between the last check and the meeting
+    loadPeers();
+    releaseRunes();
 
     const given = [];
     Array.from(reserved.keys()).forEach(function (gid) {
@@ -1285,6 +1324,27 @@ const SharingIsCaring = (function () {
     return false;
   };
 
+  /**
+   * The same delays D2BotFollow.dbj has before it joins its leader. They come before we ask for the invitation,
+   * because the host only waits a minute for us.
+   */
+  const waitBeforeJoin = function () {
+    if (Starter.inGame || lastVisitTick) {
+      Starter.Config.JoinGameDelay > 0
+        && ControlAction.timeoutDelay("Join Game Delay", Time.seconds(Starter.Config.JoinGameDelay));
+    }
+    // Don't join immediately after the previous game to avoid FTJ. After our own game openJoinGameWindow does that.
+    const rest = lastVisitTick + Time.seconds(5) - getTickCount();
+    if (!Starter.inGame && lastVisitTick && rest > 0) {
+      ControlAction.timeoutDelay("Game Delay", rest);
+    }
+    // @ts-ignore - optional, set per profile in AdvancedConfig.js
+    const joinDelay = Starter.Config.JoinDelay;
+    if (typeof joinDelay === "number") {
+      ControlAction.timeoutDelay("Custom Join Delay", Time.seconds(joinDelay));
+    }
+  };
+
   /** @returns {string[]} Out of game: profiles we have something for, or that have something for us */
   const getPartners = function () {
     const mine = readFile(filePath(me.profile));
@@ -1311,6 +1371,7 @@ const SharingIsCaring = (function () {
       log("Between two games, profiles to visit: " + (partners.join(", ") || "none"));
 
       try {
+        partners.length && waitBeforeJoin();
         addEventListener("copydata", onCopyData);
 
         for (let i = 0; i < partners.length; i += 1) {
@@ -1347,6 +1408,7 @@ const SharingIsCaring = (function () {
           while (me.ingame) {
             delay(1000);
           }
+          lastVisitTick = getTickCount();
 
           return true;
         }
@@ -1376,6 +1438,7 @@ const SharingIsCaring = (function () {
         addEventListener("copydata", onCopyData);
         loadPeers();
         restoreReservations(mine);
+        guestWants = (mine.wants || []).slice();
         D2Bot.updateStatus("Sharing is Caring: visiting " + visit.partner);
         const peer = peers.get(visit.partner);
 
@@ -1409,6 +1472,7 @@ const SharingIsCaring = (function () {
         loadPeers();
         restoreReservations(readFile(filePath(me.profile)));
         expireReservations();
+        releaseRunes();
         // what we already have was offered when it was found, from now on SoloPlay decides about it
         me.getItemsEx().forEach(function (item) {
           item.isInStorage && offered.add(item.gid);
@@ -1449,6 +1513,7 @@ const SharingIsCaring = (function () {
 
       try {
         loadPeers();
+        releaseRunes();
         offerItems(false);
 
         const info = AutoMule.getInfo();
