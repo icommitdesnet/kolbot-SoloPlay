@@ -224,7 +224,9 @@ const LocationAction = {
           Starter.profileInfo.account = "";
         }
         Starter.profileInfo.password = "";
-        Starter.profileInfo.charName = obj.Character;
+        // some realms show a tag after the name, e.g. "Name {14}". d2bsng's login() only finds the character if the
+        // profile has the tag too, everything else here goes by the plain name
+        Starter.profileInfo.charName = (obj.Character || "").replace(/\s*\{[^}]*\}\s*$/, "");
         Starter.profileInfo.difficulty = obj.Difficulty;
         obj.Realm = obj.Realm.toLowerCase();
         Starter.profileInfo.realm = ["east", "west"].includes(obj.Realm) ? "us" + obj.Realm : obj.Realm;
