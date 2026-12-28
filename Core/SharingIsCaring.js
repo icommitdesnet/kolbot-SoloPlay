@@ -709,6 +709,17 @@ const SharingIsCaring = (function () {
     send(offer.from, { type: "answer", id: offer.id, value: result.value, gain: result.gain, slot: result.slot });
   };
 
+  const answerOffers = function () {
+    while (offers.length) {
+      answerOffer(offers.shift());
+    }
+  };
+
+  const getWorker = function () {
+    // eslint-disable-next-line no-undef
+    return typeof Worker === "object" && Worker || require("../../modules/Worker");
+  };
+
   // ################################ //
   /* ##### Files of all profiles ##### */
   // ################################ //
@@ -900,7 +911,7 @@ const SharingIsCaring = (function () {
    */
   const reserve = function (item, answer) {
     const peer = peers.get(answer.from);
-    const text = item.prettyPrint + " for " + answer.from + " (" + answer.value
+    const text = item.prettyPrint.trim() + " for " + answer.from + " (" + answer.value
       + (answer.gain ? ", +" + Math.round(answer.gain * 100) + "%" : "") + ")";
 
     if (config.mode !== "on") {
@@ -946,7 +957,7 @@ const SharingIsCaring = (function () {
         if (asked.length) {
           open.push({ item: item, id: id, asked: asked });
         } else if (pickedForOthers.has(item.gid)) {
-          log("Asked nobody about " + item.prettyPrint + ", no pickit line matches anymore");
+          log("Asked nobody about " + item.prettyPrint.trim() + ", no pickit line matches anymore");
         }
       });
     }
@@ -979,7 +990,7 @@ const SharingIsCaring = (function () {
         }
         replies.push(answer);
       });
-      log("Asked about " + offer.item.prettyPrint + ": " + results.join(", "));
+      log("Asked about " + offer.item.prettyPrint.trim() + ": " + results.join(", "));
       replies.sort(compareAnswers);
       replies.length && takers.push({ item: offer.item, answers: replies });
     });
@@ -1079,7 +1090,7 @@ const SharingIsCaring = (function () {
       const peer = peers.get(entry.to);
       entry.games += 1;
       if (entry.games > config.expireGames || !peer || peer.data.char !== entry.toChar) {
-        log("No longer keeping " + entry.id.split("|").last() + " for " + entry.to);
+        log("No longer keeping " + entry.id.split("|").last().trim() + " for " + entry.to);
         removeReservation(gid);
       }
     });
@@ -1105,7 +1116,7 @@ const SharingIsCaring = (function () {
         reason = "it isn't on its wish list anymore";
       }
       if (!reason) return;
-      log("No longer keeping " + entry.id.split("|").last() + " for " + entry.to + ", " + reason);
+      log("No longer keeping " + entry.id.split("|").last().trim() + " for " + entry.to + ", " + reason);
       removeReservation(gid);
     });
   };
@@ -1189,7 +1200,7 @@ const SharingIsCaring = (function () {
       const received = session.drop.gids.filter(pickUp);
       send(partner, { type: "picked", gids: received });
       received.forEach(function (gid) {
-        log("Got " + me.getItem(-1, -1, gid).prettyPrint + " from " + partner);
+        log("Got " + me.getItem(-1, -1, gid).prettyPrint.trim() + " from " + partner);
       });
     }
 
@@ -1197,7 +1208,7 @@ const SharingIsCaring = (function () {
       waitFor(() => session.picked, Time.seconds(45), char);
       given.forEach(function (gid) {
         dropped.delete(gid);
-        const name = reserved.get(gid).id.split("|").last();
+        const name = reserved.get(gid).id.split("|").last().trim();
         // the message can get lost, so what counts is whether the item is still there
         if (findOnGround(gid)) {
           log(partner + " left " + name + (pickUp(gid) ? ", took it back" : ", failed to take it back"));
@@ -1278,7 +1289,11 @@ const SharingIsCaring = (function () {
 
     switch (message.type) {
     case "offer":
-      started && offers.push(message);
+      if (started) {
+        offers.push(message);
+        // Not a background process: those don't run while another one is busy, e.g. TownChicken for a whole town visit
+        getWorker().push(answerOffers);
+      }
 
       break;
     case "answer":
@@ -1485,15 +1500,9 @@ const SharingIsCaring = (function () {
       }
 
       started = true;
+      // it replaces delay(), so it has to be there before the first offer comes in
+      getWorker();
       addEventListener("copydata", onCopyData);
-      // eslint-disable-next-line no-undef
-      const worker = typeof Worker === "object" && Worker || require("../../modules/Worker");
-      worker.runInBackground.SharingIsCaring = function () {
-        while (offers.length) {
-          answerOffer(offers.shift());
-        }
-        return true;
-      };
       const lists = Array.from(peers.keys()).map(function (profile) {
         const peer = peers.get(profile);
         return profile + " (" + peer.rules.length + " of " + peer.data.wants.length + " pickit lines loaded)";
@@ -1589,7 +1598,7 @@ const SharingIsCaring = (function () {
       if (!match) return own;
 
       if (config.mode !== "on") {
-        log("Would pick up " + item.name + " for " + match.peer + ", line: " + match.line, "pick" + item.gid);
+        log("Would pick up " + item.prettyPrint.trim() + " for " + match.peer + ", line: " + match.line, "pick" + item.gid);
         return own;
       }
       if (!canReserve(isRune(item), true)) return own;
@@ -1612,7 +1621,7 @@ const SharingIsCaring = (function () {
       const item = me.getItem(-1, -1, gid);
       if (!item) return;
       pickedForOthers.set(gid, isRune(item));
-      log("Picked up " + item.prettyPrint + " for " + match.peer + ", line: " + match.line);
+      log("Picked up " + item.prettyPrint.trim() + " for " + match.peer + ", line: " + match.line);
     },
 
     /**
@@ -1631,7 +1640,7 @@ const SharingIsCaring = (function () {
           const mocked = score.call(Item, copy);
           if (real === mocked) return;
           failed += 1;
-          log("Self test: " + item.prettyPrint + " scores " + real + ", its copy " + mocked);
+          log("Self test: " + item.prettyPrint.trim() + " scores " + real + ", its copy " + mocked);
         });
       });
       log("Self test: " + items.length + " items, " + failed + " differences");
