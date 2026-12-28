@@ -965,11 +965,8 @@ const SharingIsCaring = (function () {
     reservations.push(entry);
     reserved.set(item.gid, entry);
     log("Keeping " + text);
-    // left out when it was picked up and identified, see isForOthers
-    if (pickedForOthers.has(item.gid)) {
-      Item.logger("Kept", item);
-      Item.logItem("Kept", item, FOR_OTHERS + "for " + answer.from);
-    }
+    Item.logger("Kept", item);
+    Item.logItem("Kept", item, FOR_OTHERS + "for " + answer.from);
   };
 
   /**
