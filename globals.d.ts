@@ -800,6 +800,7 @@ declare global {
     mode: "off" | "log" | "on";
     profiles: string[];
     maxReserved: number;
+    maxRunes: number;
     expireGames: number;
     upgrades: { enabled: boolean; minLevel: number; minGain: number; soughtSlots: number };
   }
@@ -817,6 +818,13 @@ declare global {
     description: string;
   }
 
+  /** A base for a runeword the profile wants to make, eth is one of Roll */
+  interface SharingBase {
+    classid: number;
+    sockets: number;
+    eth: number;
+  }
+
   /** logs/Sharing.<profile>.json, written only by the profile itself */
   interface SharingFile {
     profile: string;
@@ -832,6 +840,9 @@ declare global {
     lines: string[];
     /** classids of the final charms still needed */
     charms: number[];
+    /** classids of the runes still needed for runewords */
+    runes: number[];
+    bases: SharingBase[];
     /** Item types the leveling pickit gives a tier */
     gearTypes: number[];
     /** Item types others may pick up for our weak slots */
@@ -855,6 +866,8 @@ declare global {
     item?: MockItemSnapshot;
     value?: "final" | "upgrade" | "no";
     gain?: number;
+    /** Set by the finder: how many answers came before this one */
+    order?: number;
     slot?: string;
     difficulty?: number;
     game?: string;

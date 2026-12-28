@@ -20,15 +20,19 @@
      */
     profiles: [],
     /**
-     * The most items one profile keeps for others at the same time
+     * The most items one profile keeps for others at the same time, without runes
      */
     maxReserved: 3,
+    /**
+     * The same for runes. They are only kept for profiles that need them for a runeword.
+     */
+    maxRunes: 5,
     /**
      * An item that wasn't collected after this many games of its finder is treated as a normal item again
      */
     expireGames: 3,
     /**
-     * Temporary upgrades, on top of the items on a profile's final build list
+     * Temporary upgrades and runeword bases, on top of the items on a profile's final build list
      */
     upgrades: {
       enabled: true,

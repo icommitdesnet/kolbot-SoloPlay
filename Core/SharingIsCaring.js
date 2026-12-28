@@ -42,6 +42,7 @@ const SharingIsCaring = (function () {
       mode: "off",
       profiles: [],
       maxReserved: 3,
+      maxRunes: 5,
       expireGames: 3,
       upgrades: { enabled: true, minLevel: 40, minGain: 0.3, soughtSlots: 2 },
     };
@@ -80,18 +81,20 @@ const SharingIsCaring = (function () {
   const reserved = new Map();
   /** @type {Map<number, { peer: string, kind: string } | null>} Matches of items on the ground */
   const groundMatches = new Map();
-  /** @type {Set<number>} Items only picked up for others that nobody was asked about yet */
-  const pickedForOthers = new Set();
+  /** @type {Map<number, boolean>} Items only picked up for others that nobody was asked about yet -> is it a rune */
+  const pickedForOthers = new Map();
   /** @type {Set<number>} Items on the ground that are meant for the other profile */
   const dropped = new Set();
-  /** @type {Set<string>} "gid:profile" that got a no in this game */
-  const declined = new Set();
+  /** @type {Set<number>} Items the others were already asked about. Everything gets one chance, when it is found. */
+  const offered = new Set();
   /** @type {Set<string>} "profile:classid:quality" that got a no, so more of the same aren't picked up */
   const declinedKinds = new Set();
   /** @type {Set<string>} */
   const logged = new Set();
   /** @type {Map<string, number>} Slot -> tick of our last yes */
   const accepted = new Map();
+  /** @type {Map<string, runeword | null>} File in BuildFiles/Runewords -> its recipe */
+  const recipes = new Map();
 
   /** @type {SharingMessage[]} */
   const offers = [];
@@ -248,6 +251,234 @@ const SharingIsCaring = (function () {
       });
   };
 
+  // ################################# //
+  /* ##### Runes and runeword bases ##### */
+  // ################################# //
+
+  /**
+   * @param {ItemUnit} item
+   * @returns {boolean}
+   */
+  const isRune = function (item) {
+    return item.itemType === sdk.items.type.Rune;
+  };
+
+  /**
+   * @param {ItemUnit} item
+   * @returns {boolean} an empty base that already has its sockets
+   */
+  const isSocketedBase = function (item) {
+    return !!item.isBaseType && item.sockets > 0 && !item.getItemsEx().length;
+  };
+
+  /**
+   * @param {string} file - as noted by NTIP.buildList
+   * @returns {string} the name if it is one of the files in BuildFiles/Runewords, otherwise ""
+   */
+  const getRunewordFile = function (file) {
+    const match = file.match(/[\w-]+\.js/);
+    return match && FileTools.exists("libs/SoloPlay/BuildFiles/Runewords/" + match[0]) ? match[0] : "";
+  };
+
+  /**
+   * @param {string} file
+   * @param {number[]} runes - every rune the file has a pickit line for
+   * @returns {runeword | null}
+   */
+  const getRecipe = function (file, runes) {
+    if (!recipes.has(file)) {
+      recipes.set(file, Object.values(Runeword).find(function (recipe) {
+        return !!recipe && Array.isArray(recipe.runes)
+          && recipe.runes.every(rune => runes.includes(rune))
+          && runes.every(rune => recipe.runes.includes(rune));
+      }) || null);
+    }
+    return recipes.get(file);
+  };
+
+  /**
+   * How many of each rune our runewords take. The class configs only load the runewords that are still useful to us,
+   * so their pickit lines are what we need. Runes for cube recipes and for socketing other items don't count.
+   * @returns {{ needs: Map<number, number>, others: any[][] }} others: pickit rules that want runes for something else
+   */
+  const getRuneNeeds = function () {
+    /** @type {Map<string, { classid: number, limit: number, active: boolean }[]>} */
+    const files = new Map();
+    /** @type {any[][]} */
+    const others = [];
+
+    NTIP.NoTier.strArray.forEach(function (info, index) {
+      const line = info.string.toLowerCase();
+      const name = line.match(/\[name\]\s*==\s*([a-z]+rune)\b/);
+      if (!name || !NTIPAliasClassID.hasOwnProperty(name[1])) return;
+      const rule = NTIP.NoTier.list[index];
+      const file = getRunewordFile(info.file);
+      if (!file) {
+        others.push(rule);
+        return;
+      }
+      const classid = NTIPAliasClassID[name[1]];
+      const limit = line.match(/\[(?:maxquantity|mq)\]\s*==\s*(\d+)/);
+      !files.has(file) && files.set(file, []);
+      files.get(file).push({
+        classid: classid,
+        limit: limit ? Number(limit[1]) : 0,
+        // some lines only count in one difficulty, the rune isn't kept in the others
+        // @ts-ignore - all that the rule reads
+        active: matchesRule({ classid: classid, identified: true }, rule),
+      });
+    });
+
+    // the common runes are collected once for all runewords, the expensive ones for each of them
+    /** @type {Map<number, number>} */
+    const limited = new Map();
+    /** @type {Map<number, number>} */
+    const needs = new Map();
+    /** @type {runeword[]} */
+    const known = [];
+
+    files.forEach(function (lines, file) {
+      const recipe = getRecipe(file, lines.map(line => line.classid));
+      recipe && known.push(recipe);
+      lines.forEach(function (line) {
+        if (!line.active) return;
+        if (line.limit) {
+          limited.set(line.classid, Math.max(limited.get(line.classid) || 0, line.limit));
+          return;
+        }
+        const count = recipe ? recipe.runes.filter(rune => rune === line.classid).length : 1;
+        needs.set(line.classid, (needs.get(line.classid) || 0) + count);
+      });
+    });
+
+    // runewords without pickit lines for their runes, e.g. Insight: SoloPlay collects those once it has the base
+    Config.MakeRunewords && Config.Runewords.forEach(function (entry) {
+      const recipe = entry[0];
+      if (known.includes(recipe) || isNaN(entry[1]) || !Runewords.getBase(recipe, entry[1], entry[2] || 0)) return;
+      known.push(recipe);
+      recipe.runes.forEach(function (rune) {
+        if (rune < sdk.items.runes.El || rune > sdk.items.runes.Zod) return;
+        const count = recipe.runes.filter(el => el === rune).length;
+        limited.set(rune, Math.max(limited.get(rune) || 0, count));
+      });
+    });
+
+    limited.forEach(function (count, rune) {
+      needs.set(rune, (needs.get(rune) || 0) + count);
+    });
+
+    return { needs: needs, others: others };
+  };
+
+  /** @returns {ItemUnit[]} Runes that aren't promised to someone else */
+  const getOwnRunes = function () {
+    return me.getItemsEx().filter(function (item) {
+      return isRune(item) && item.isInStorage && !reserved.has(item.gid);
+    });
+  };
+
+  /** @returns {Map<number, number>} classid -> how many we still need for runewords */
+  const getMissingRunes = function () {
+    const missing = new Map();
+    if (me.classic || !Config.MakeRunewords) return missing;
+    const owned = getOwnRunes();
+    getRuneNeeds().needs.forEach(function (count, classid) {
+      const open = count - owned.filter(item => item.classid === classid).length;
+      open > 0 && missing.set(classid, open);
+    });
+    return missing;
+  };
+
+  /** @returns {Set<number>} gids of the runes we don't need ourselves */
+  const getSpareRunes = function () {
+    /** @type {Set<number>} */
+    const spare = new Set();
+    const runes = getOwnRunes();
+    if (!runes.length) return spare;
+    const own = getRuneNeeds();
+    /** @type {Map<number, number>} */
+    const kept = new Map();
+    // what a system already uses is kept first
+    const inUse = runes.filter(item => Town.systemsKeep(item));
+    inUse.concat(runes.filter(item => !inUse.includes(item))).forEach(function (item) {
+      const count = kept.get(item.classid) || 0;
+      if (inUse.includes(item)) {
+        Runewords.keepItem(item) && kept.set(item.classid, count + 1);
+      } else if (count < (own.needs.get(item.classid) || 0)) {
+        kept.set(item.classid, count + 1);
+      } else if (!own.others.some(rule => matchesRule(item, rule))) {
+        spare.add(item.gid);
+      }
+    });
+    return spare;
+  };
+
+  /**
+   * Bases for runewords we want to make and have no base for yet
+   * @returns {SharingBase[]}
+   */
+  const getWantedBases = function () {
+    const upgrades = config.upgrades;
+    if (me.classic || !Config.MakeRunewords || !upgrades.enabled || me.charlvl < upgrades.minLevel) return [];
+    const stored = me.getItemsEx().filter(function (item) {
+      return item.isInStorage && !reserved.has(item.gid) && isSocketedBase(item);
+    });
+    const entries = Config.Runewords.filter(function (entry) {
+      return !isNaN(entry[1]) && entry[0].reqLvl <= me.charlvl && !entry[0].ladderRestricted();
+    });
+    const done = entries
+      .filter(function (entry) {
+        return stored.some(function (item) {
+          return item.classid === Number(entry[1]) && !!Runewords.getBase(entry[0], item, entry[2] || 0);
+        });
+      })
+      .map(entry => entry[0]);
+
+    return entries
+      .filter(entry => !done.includes(entry[0]))
+      .map(function (entry) {
+        return { classid: Number(entry[1]), sockets: entry[0].sockets, eth: entry[2] || 0 };
+      })
+      .filter(function (base, index, list) {
+        return list.findIndex(function (el) {
+          return el.classid === base.classid && el.sockets === base.sockets && el.eth === base.eth;
+        }) === index;
+      });
+  };
+
+  /**
+   * @param {ItemUnit} item
+   * @param {SharingBase[]} bases
+   * @returns {boolean}
+   */
+  const matchesBase = function (item, bases) {
+    return isSocketedBase(item) && bases.some(function (base) {
+      return base.classid === item.classid && base.sockets === item.sockets
+        && (!base.eth || (base.eth === Roll.Eth) === !!item.ethereal);
+    });
+  };
+
+  /**
+   * The same comparison Town.wouldSell uses to keep a base
+   * @param {ItemUnit} item
+   * @returns {boolean}
+   */
+  const isBetterBase = function (item) {
+    const { betterBaseThanWearing, betterThanStashed } = require("../Modules/ItemUtils");
+    return betterThanStashed(item, false) || betterBaseThanWearing(item, false);
+  };
+
+  /**
+   * @param {ItemUnit} item - one of ours
+   * @returns {boolean} Do we need this base ourselves?
+   */
+  const isOwnBase = function (item) {
+    const forRuneword = Config.MakeRunewords && Config.Runewords.some(function (entry) {
+      return Number(entry[1]) === item.classid && !!Runewords.getBase(entry[0], item, entry[2] || 0);
+    });
+    return forRuneword || (Pickit.checkItemOwn(item).result === Pickit.Result.SOLOWANTS && isBetterBase(item));
+  };
+
   /** @returns {number[]} Item types our leveling pickit gives a tier */
   const getGearTypes = function () {
     const typeIds = NTIP._lists.get("type");
@@ -329,14 +560,17 @@ const SharingIsCaring = (function () {
    * @returns {string}
    */
   const getSlot = function (item) {
+    if (isRune(item)) return "rune" + item.classid;
+    if (isSocketedBase(item)) return "base" + item.itemType;
     return item.isCharm ? "charm" + item.classid : "slot" + Item.getBodyLoc(item)[0];
   };
 
   /**
    * @param {string} slot
-   * @returns {boolean} true if other profiles already keep something for this slot
+   * @param {number} [limit] - how many we can use
+   * @returns {boolean} true if other profiles already keep enough for this slot
    */
-  const isPromised = function (slot) {
+  const isPromised = function (slot, limit) {
     if (accepted.has(slot) && getTickCount() - accepted.get(slot) < ACCEPT_HOLD) return true;
     let count = 0;
     peers.forEach(function (peer) {
@@ -344,7 +578,7 @@ const SharingIsCaring = (function () {
         return entry.slot === slot && String.isEqual(entry.to, me.profile);
       }).length;
     });
-    return count >= (slot === "slot" + sdk.body.RingRight ? 2 : 1);
+    return count >= (limit || (slot === "slot" + sdk.body.RingRight ? 2 : 1));
   };
 
   /**
@@ -355,7 +589,24 @@ const SharingIsCaring = (function () {
   const evaluate = function (item) {
     const slot = getSlot(item);
     const result = { value: "no", gain: 0, slot: slot };
+
+    if (isRune(item)) {
+      const missing = getMissingRunes().get(item.classid) || 0;
+      missing > 0 && !isPromised(slot, missing) && (result.value = "final");
+      return result;
+    }
+
     if (isPromised(slot)) return result;
+
+    if (isSocketedBase(item)) {
+      // our own pickit has to want it too, otherwise we would sell it again
+      if (matchesBase(item, getWantedBases())
+        && NTIP.CheckItem(item, NTIP.NoTier) === Pickit.Result.WANTED
+        && isBetterBase(item)) {
+        result.value = "upgrade";
+      }
+      return result;
+    }
 
     if (item.isCharm) {
       getOpenCharms(item).length && (result.value = "final");
@@ -430,6 +681,10 @@ const SharingIsCaring = (function () {
         return;
       }
 
+      // written by a version that didn't share these yet
+      data.runes = data.runes || [];
+      data.bases = data.bases || [];
+
       const known = peers.get(data.profile);
       const key = data.lines.join("\n");
       peers.set(data.profile, {
@@ -469,9 +724,10 @@ const SharingIsCaring = (function () {
    * Write our file if something changed
    */
   const publish = function () {
-    reserved.forEach(function (entry, gid) {
+    Array.from(reserved.keys()).forEach(function (gid) {
       const item = me.getItem(-1, -1, gid);
-      item && describe(entry, item);
+      // our own need comes first, so it may have been used up meanwhile, e.g. a rune
+      item ? describe(reserved.get(gid), item) : removeReservation(gid);
     });
     const gearTypes = getGearTypes();
     /** @type {SharingFile} */
@@ -486,6 +742,8 @@ const SharingIsCaring = (function () {
       difficulty: Math.max(sdk.difficulty.Difficulties.indexOf(me.data.highestDifficulty), me.diff),
       lines: getOpenLines(),
       charms: getOpenCharms(),
+      runes: Array.from(getMissingRunes().keys()),
+      bases: getWantedBases(),
       gearTypes: gearTypes,
       soughtTypes: getSoughtTypes(gearTypes),
       reservations: reservations,
@@ -527,9 +785,20 @@ const SharingIsCaring = (function () {
    * @returns {{ peer: string, kind: string } | null}
    */
   const findGroundMatch = function (item) {
-    if (item.isCharm || !isGoodQuality(item)) return null;
     /** @type {{ peer: string, kind: string } | null} */
     let match = null;
+
+    if (isRune(item) || isSocketedBase(item)) {
+      peers.forEach(function (peer, profile) {
+        if (match || declinedKinds.has([profile, item.classid, item.quality].join(":"))) return;
+        if (isRune(item) ? peer.data.runes.includes(item.classid) : matchesBase(item, peer.data.bases)) {
+          match = { peer: profile, kind: isRune(item) ? "final" : "upgrade" };
+        }
+      });
+      return match;
+    }
+
+    if (item.isCharm || !isGoodQuality(item)) return null;
 
     peers.forEach(function (peer, profile) {
       if (match && match.kind === "final") return;
@@ -558,6 +827,8 @@ const SharingIsCaring = (function () {
    */
   const isCandidate = function (item, peer) {
     if (item.isCharm) return peer.data.charms.includes(item.classid);
+    if (isRune(item)) return peer.data.runes.includes(item.classid);
+    if (isSocketedBase(item)) return matchesBase(item, peer.data.bases);
     if (peer.rules.some(entry => matchesRule(item, entry.rule))) return true;
     return config.upgrades.enabled
       && peer.data.level >= config.upgrades.minLevel
@@ -572,17 +843,38 @@ const SharingIsCaring = (function () {
       sdk.items.quality.Unique, sdk.items.quality.Crafted
     ];
     const muleFirst = Config.AutoMule.Force.concat(Config.AutoMule.Trigger);
+    const spareRunes = getSpareRunes();
 
     return me.getItemsEx().filter(function (item) {
-      if (!item.isInStorage || !item.identified || !qualities.includes(item.quality)) return false;
-      if (item.isRuneword || item.isInsertable || item.questItem || !item.sellable) return false;
+      if (!item.isInStorage || !item.identified || item.questItem) return false;
+      if (isRune(item)) {
+        if (!spareRunes.has(item.gid)) return false;
+      } else if (item.isInsertable || !item.sellable
+        || !(qualities.includes(item.quality) || item.isRuneword || isSocketedBase(item))) {
+        return false;
+      }
       if (item.isCharm && item.unique) return false;
       if (reserved.has(item.gid)) return false;
       if (item.isInInventory && Storage.Inventory.IsLocked(item, Config.Inventory)) return false;
       if (Town.systemsKeep(item) || AutoMule.matchItem(item, muleFirst)) return false;
+      if (isSocketedBase(item)) return !isOwnBase(item);
       return [Pickit.Result.UNWANTED, Pickit.Result.TRASH, Pickit.Result.WANTED]
         .includes(Pickit.checkItemOwn(item).result);
     });
+  };
+
+  /**
+   * Runes have their own limit, they are small and would block the space for everything else
+   * @param {boolean} rune
+   * @param {boolean} [withPicked] - count the items nobody was asked about yet too
+   * @returns {boolean}
+   */
+  const canReserve = function (rune, withPicked) {
+    let count = reservations.filter(entry => entry.slot.startsWith("rune") === rune).length;
+    withPicked && pickedForOthers.forEach(function (picked) {
+      picked === rune && (count += 1);
+    });
+    return count < (rune ? config.maxRunes : config.maxReserved);
   };
 
   /**
@@ -611,23 +903,24 @@ const SharingIsCaring = (function () {
   };
 
   /**
-   * Ask the other profiles about everything we don't need. No answer counts as a no.
+   * Ask the other profiles once about everything new that we don't need. No answer counts as a no.
    * @param {boolean} lastChance - the items are sold after this
    */
   const offerItems = function (lastChance) {
-    if (!started || !peers.size) return;
+    if (!started) return;
     const MockItem = require("../Modules/MockItem");
     /** @type {{ item: ItemUnit, id: number, asked: string[] }[]} */
     const open = [];
-    const free = config.maxReserved - reservations.length;
 
-    if (free > 0 || config.mode !== "on") {
+    if (config.mode !== "on" || canReserve(true) || canReserve(false)) {
       getSpareItems().forEach(function (item) {
+        if (offered.has(item.gid) || (config.mode === "on" && !canReserve(isRune(item)))) return;
+        offered.add(item.gid);
         const asked = [];
         let snapshot = null;
         const id = offerId += 1;
         peers.forEach(function (peer, profile) {
-          if (declined.has(item.gid + ":" + profile) || !isCandidate(item, peer)) return;
+          if (!isCandidate(item, peer)) return;
           snapshot === null && (snapshot = MockItem.snapshot(item));
           send(profile, { type: "offer", id: id, item: snapshot }) && asked.push(profile);
         });
@@ -643,7 +936,7 @@ const SharingIsCaring = (function () {
       }, ANSWER_TIMEOUT, 25);
     }
 
-    /** @type {{ item: ItemUnit, answer: SharingMessage }[]} */
+    /** @type {{ item: ItemUnit, answers: SharingMessage[] }[]} */
     const takers = [];
     open.forEach(function (offer) {
       /** @type {SharingMessage[]} */
@@ -652,14 +945,13 @@ const SharingIsCaring = (function () {
         const answer = answers.get(offer.id + ":" + profile);
         if (!answer) return;
         if (answer.value === "no") {
-          declined.add(offer.item.gid + ":" + profile);
           declinedKinds.add([profile, offer.item.classid, offer.item.quality].join(":"));
           return;
         }
         replies.push(answer);
       });
       replies.sort(compareAnswers);
-      replies.length && takers.push({ item: offer.item, answer: replies[0] });
+      replies.length && takers.push({ item: offer.item, answers: replies });
     });
     answers.clear();
 
@@ -667,13 +959,15 @@ const SharingIsCaring = (function () {
     const served = new Set();
     takers
       .sort(function (a, b) {
-        return compareAnswers(a.answer, b.answer);
+        return compareAnswers(a.answers[0], b.answers[0]);
       })
       .forEach(function (taker) {
-        const key = taker.answer.from + ":" + taker.answer.slot;
-        if (served.has(key) || (config.mode === "on" && reservations.length >= config.maxReserved)) return;
-        served.add(key);
-        reserve(taker.item, taker.answer);
+        if (config.mode === "on" && !canReserve(isRune(taker.item))) return;
+        // the next one gets it if the first already got something for the same slot
+        const answer = taker.answers.find(el => !served.has(el.from + ":" + el.slot));
+        if (!answer) return;
+        served.add(answer.from + ":" + answer.slot);
+        reserve(taker.item, answer);
       });
 
     lastChance && pickedForOthers.clear();
@@ -681,12 +975,29 @@ const SharingIsCaring = (function () {
   };
 
   /**
-   * Final build items first, then the bigger gain
+   * @param {string} profile
+   * @returns {boolean} Has it reached the difficulty of our game, so that it can join us?
+   */
+  const canJoinUs = function (profile) {
+    const peer = peers.get(profile);
+    return !!peer && peer.data.difficulty >= me.diff;
+  };
+
+  /**
+   * Runes go to whoever can join our game, the first one to answer wins.
+   * For everything else: final build items first, then the bigger gain.
    * @param {SharingMessage} a
    * @param {SharingMessage} b
    * @returns {number}
    */
   const compareAnswers = function (a, b) {
+    const [aRune, bRune] = [a.slot.startsWith("rune"), b.slot.startsWith("rune")];
+    if (aRune !== bRune) return aRune ? -1 : 1;
+    if (aRune) {
+      const [aJoins, bJoins] = [canJoinUs(a.from), canJoinUs(b.from)];
+      if (aJoins !== bJoins) return aJoins ? -1 : 1;
+      return a.order - b.order;
+    }
     if (a.value !== b.value) return a.value === "final" ? -1 : 1;
     return b.gain - a.gain;
   };
@@ -902,6 +1213,7 @@ const SharingIsCaring = (function () {
 
       break;
     case "answer":
+      message.order = answers.size;
       answers.set(message.id + ":" + message.from, message);
 
       break;
@@ -1039,6 +1351,10 @@ const SharingIsCaring = (function () {
         loadPeers();
         restoreReservations(readFile(filePath(me.profile)));
         expireReservations();
+        // what we already have was offered when it was found, from now on SoloPlay decides about it
+        me.getItemsEx().forEach(function (item) {
+          item.isInStorage && offered.add(item.gid);
+        });
         publish();
       } catch (e) {
         console.error(e);
@@ -1113,10 +1429,6 @@ const SharingIsCaring = (function () {
     release: function () {
       if (!reserved.size) return false;
       log("Out of space, no longer keeping " + reserved.size + " item(s) for others");
-      reserved.forEach(function (entry, gid) {
-        // don't offer them again in this game
-        peers.forEach((peer, profile) => declined.add(gid + ":" + profile));
-      });
       reserved.clear();
       reservations = [];
       publish();
@@ -1150,7 +1462,7 @@ const SharingIsCaring = (function () {
         log("Would pick up " + item.name + " for " + match.peer + " (" + match.kind + ")", "pick" + item.gid);
         return own;
       }
-      if (reservations.length + pickedForOthers.size >= config.maxReserved) return own;
+      if (!canReserve(isRune(item), true)) return own;
       // never go to town to make room for a mere upgrade
       if (match.kind === "upgrade" && !Storage.Inventory.CanFit(item)) return own;
 
@@ -1165,7 +1477,9 @@ const SharingIsCaring = (function () {
      * @param {number} gid
      */
     onPicked: function (gid) {
-      isSharing() && groundMatches.get(gid) && pickedForOthers.add(gid);
+      if (!isSharing() || !groundMatches.get(gid)) return;
+      const item = me.getItem(-1, -1, gid);
+      item && pickedForOthers.set(gid, isRune(item));
     },
 
     /**
