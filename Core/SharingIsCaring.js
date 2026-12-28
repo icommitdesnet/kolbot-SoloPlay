@@ -826,7 +826,8 @@ const SharingIsCaring = (function () {
    * @returns {string | null} profile
    */
   const findGroundMatch = function (item) {
-    if (isMagicClassItem(item)) return null;
+    // gems and jewels are never offered, see getSpareItems
+    if (isMagicClassItem(item) || (item.isInsertable && !isRune(item))) return null;
     return Array.from(peers.keys()).find(function (profile) {
       return !declined.has([profile, item.classid, item.quality].join(":")) && isWantedBy(item, peers.get(profile));
     }) || null;
