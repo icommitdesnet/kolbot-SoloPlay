@@ -75,7 +75,7 @@ const SharingIsCaring = (function () {
   let reservations = [];
   /** @type {Map<number, SharingReservation>} Reserved items in this game */
   const reserved = new Map();
-  /** @type {Map<number, string | null>} Item on the ground -> a profile that might want it */
+  /** @type {Map<number, { peer: string, line: string } | null>} Item on the ground -> who might want it and why */
   const groundMatches = new Map();
   /** @type {Map<number, boolean>} Items only picked up for others that nobody was asked about yet -> is it a rune */
   const pickedForOthers = new Map();
@@ -726,7 +726,7 @@ const SharingIsCaring = (function () {
           ? known.rules
           : data.wants.map(function (line) {
             const rule = NTIP.ParseLineInt(line, { line: 1, file: name, string: line });
-            return rule ? { rule: rule, hasQuality: line.includes("[quality]") } : null;
+            return rule ? { rule: rule, line: line, hasQuality: line.includes("[quality]") } : null;
           }).filter(function (entry) {
             return !!entry;
           }),
@@ -799,16 +799,17 @@ const SharingIsCaring = (function () {
    * Is the item on the wish list of another profile?
    * @param {ItemUnit} item
    * @param {SharingPeer} peer
-   * @returns {boolean}
+   * @returns {string | null} the first pickit line that matches
    */
-  const isWantedBy = function (item, peer) {
+  const getWantedLine = function (item, peer) {
     const onGround = item.onGroundOrDropping;
-    if (item.isCharm) return !onGround && peer.data.charms.includes(item.classid);
+    if (item.isCharm) return !onGround && peer.data.charms.includes(item.classid) ? "final charm" : null;
     // lines without a quality would match nearly everything on the ground, runes always have the same
     const anyLine = !onGround || isRune(item);
-    return peer.rules.some(function (entry) {
+    const match = peer.rules.find(function (entry) {
       return (anyLine || entry.hasQuality) && matchesRule(item, entry.rule);
     });
+    return match ? match.line : null;
   };
 
   /**
@@ -823,14 +824,19 @@ const SharingIsCaring = (function () {
   /**
    * Someone who might want an item on the ground
    * @param {ItemUnit} item
-   * @returns {string | null} profile
+   * @returns {{ peer: string, line: string } | null}
    */
   const findGroundMatch = function (item) {
     // gems and jewels are never offered, see getSpareItems
     if (isMagicClassItem(item) || (item.isInsertable && !isRune(item))) return null;
-    return Array.from(peers.keys()).find(function (profile) {
-      return !declined.has([profile, item.classid, item.quality].join(":")) && isWantedBy(item, peers.get(profile));
-    }) || null;
+    /** @type {{ peer: string, line: string } | null} */
+    let match = null;
+    peers.forEach(function (peer, profile) {
+      if (match || declined.has([profile, item.classid, item.quality].join(":"))) return;
+      const line = getWantedLine(item, peer);
+      line && (match = { peer: profile, line: line });
+    });
+    return match;
   };
 
   /** @returns {ItemUnit[]} Items we have but don't need ourselves */
@@ -918,7 +924,7 @@ const SharingIsCaring = (function () {
         let snapshot = null;
         const id = offerId += 1;
         peers.forEach(function (peer, profile) {
-          if (!isWantedBy(item, peer)) return;
+          if (!getWantedLine(item, peer)) return;
           snapshot === null && (snapshot = MockItem.snapshot(item));
           send(profile, { type: "offer", id: id, item: snapshot });
           asked.push(profile);
@@ -1478,7 +1484,7 @@ const SharingIsCaring = (function () {
       if (!match) return own;
 
       if (config.mode !== "on") {
-        log("Would pick up " + item.name + " for " + match, "pick" + item.gid);
+        log("Would pick up " + item.name + " for " + match.peer + ", line: " + match.line, "pick" + item.gid);
         return own;
       }
       if (!canReserve(isRune(item), true)) return own;
@@ -1487,7 +1493,7 @@ const SharingIsCaring = (function () {
 
       return {
         result: item.identified ? Pickit.Result.WANTED : Pickit.Result.UNID,
-        line: "Sharing is Caring: for " + match
+        line: "Sharing is Caring: for " + match.peer
       };
     },
 
@@ -1496,11 +1502,12 @@ const SharingIsCaring = (function () {
      * @param {number} gid
      */
     onPicked: function (gid) {
-      if (!isSharing() || !groundMatches.get(gid)) return;
+      const match = groundMatches.get(gid);
+      if (!isSharing() || !match) return;
       const item = me.getItem(-1, -1, gid);
       if (!item) return;
       pickedForOthers.set(gid, isRune(item));
-      log("Picked up " + item.prettyPrint + " for " + groundMatches.get(gid));
+      log("Picked up " + item.prettyPrint + " for " + match.peer + ", line: " + match.line);
     },
 
     /**

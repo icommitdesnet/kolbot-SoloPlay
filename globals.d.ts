@@ -844,7 +844,7 @@ declare global {
   interface SharingPeer {
     data: SharingFile;
     key: string;
-    rules: { rule: any[]; hasQuality: boolean }[];
+    rules: { rule: any[]; line: string; hasQuality: boolean }[];
   }
 
   interface SharingMessage {
