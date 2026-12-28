@@ -902,7 +902,7 @@ const SharingIsCaring = (function () {
   const offerItems = function (lastChance) {
     if (!started) return;
     const MockItem = require("../Modules/MockItem");
-    /** @type {{ item: ItemUnit, id: number, asked: string[] }[]} */
+    /** @type {{ item: ItemUnit, id: number, asked: string[], offline: string[] }[]} */
     const open = [];
 
     if (config.mode !== "on" || canReserve(true) || canReserve(false)) {
@@ -911,15 +911,24 @@ const SharingIsCaring = (function () {
         offered.add(item.gid);
         /** @type {string[]} */
         const asked = [];
+        /** @type {string[]} */
+        const offline = [];
         let snapshot = null;
         const id = offerId += 1;
         peers.forEach(function (peer, profile) {
           if (!isWantedBy(item, peer)) return;
           snapshot === null && (snapshot = MockItem.snapshot(item));
-          if (!send(profile, { type: "offer", id: id, item: snapshot })) return;
+          if (!send(profile, { type: "offer", id: id, item: snapshot })) {
+            offline.push(profile);
+            return;
+          }
           asked.push(profile);
         });
-        asked.length && open.push({ item: item, id: id, asked: asked });
+        if (asked.length || offline.length) {
+          open.push({ item: item, id: id, asked: asked, offline: offline });
+        } else if (pickedForOthers.has(item.gid)) {
+          log("Asked nobody about " + item.prettyPrint + ", no pickit line matches anymore");
+        }
       });
     }
 
@@ -936,8 +945,10 @@ const SharingIsCaring = (function () {
     open.forEach(function (offer) {
       /** @type {SharingMessage[]} */
       const replies = [];
+      const results = offer.offline.map(profile => profile + " not running");
       offer.asked.forEach(function (profile) {
         const answer = answers.get(offer.id + ":" + profile);
+        results.push(profile + " " + (answer ? answer.value : "no answer"));
         if (!answer) return;
         if (answer.value === "no") {
           // bases differ by their sockets, so the next one may fit
@@ -948,6 +959,7 @@ const SharingIsCaring = (function () {
         }
         replies.push(answer);
       });
+      log("Asked about " + offer.item.prettyPrint + ": " + results.join(", "));
       replies.sort(compareAnswers);
       replies.length && takers.push({ item: offer.item, answers: replies });
     });
@@ -1370,7 +1382,11 @@ const SharingIsCaring = (function () {
         }
         return true;
       };
-      console.log("ÿc8Sharing is Caringÿc0 :: " + config.mode + ", other profiles: " + peers.size);
+      const lists = Array.from(peers.keys()).map(function (profile) {
+        const peer = peers.get(profile);
+        return profile + " (" + peer.rules.length + " of " + peer.data.wants.length + " pickit lines loaded)";
+      });
+      log("Started, mode " + config.mode + ", wish lists found: " + (lists.join(", ") || "none"));
     },
 
     /**
@@ -1477,7 +1493,9 @@ const SharingIsCaring = (function () {
     onPicked: function (gid) {
       if (!isSharing() || !groundMatches.get(gid)) return;
       const item = me.getItem(-1, -1, gid);
-      item && pickedForOthers.set(gid, isRune(item));
+      if (!item) return;
+      pickedForOthers.set(gid, isRune(item));
+      log("Picked up " + item.prettyPrint + " for " + groundMatches.get(gid));
     },
 
     /**
