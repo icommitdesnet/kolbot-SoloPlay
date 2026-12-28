@@ -150,7 +150,7 @@ It needs a realm; single player characters can't join each other. The profiles m
 
 | | Final build items | Temporary upgrades |
 |---|---|---|
-| Picked up | rare, set and unique items on another profile's final build list | what the finder carries anyway, plus rare, set and unique items for the two weakest slots of another profile |
+| Picked up | items on another profile's final build list | items on another profile's leveling pickit that it can wear |
 | Receiver needs it if | it is on its final build list and it has nothing as good | it can wear it now and the tier is at least 30% higher |
 | Level of the receiver | any | 40 or higher |
 
@@ -159,12 +159,12 @@ Finished runewords are shared like any other item. Runes and bases follow their 
 - **Runes:** any rune the receiver still misses for a runeword its build makes, at any level. Runes for cube recipes or for socketing other items are not shared. The finder first keeps what its own runewords and recipes need. If several profiles need the rune, it goes to one that has reached the difficulty of the finder's game, and among those to the first that answers.
 - **Bases:** normal and superior items with the right number of sockets for a runeword the receiver wants to make and has no base for yet. The receiver must be level 40 or higher.
 
-Gems and jewels are not shared. The limits can be changed in the config.
+Magic items that only one class can wear, e.g. paladin shields or orbs, are not shared. Scepters, staves and wands are. Gems and jewels are not shared either. The limits can be changed in the config.
 
 ### How it works
 
-1. **Wish list:** every profile writes what it is missing to `logs/Sharing.<profile>.json`.
-2. **Question:** at the next town visit after a find, the finder asks the profiles that may want it, once. No answer within a second means no, and SoloPlay handles the item as usual, so it is mostly sold. Items that were already in the stash aren't offered.
+1. **Wish list:** every profile writes the pickit lines of what it is looking for to `logs/Sharing.<profile>.json`. The others pick up what matches; how good an item is, the receiver decides. Lines from `.nip` files are not included.
+2. **Question:** at the next town visit after a find, the finder asks every profile with a matching line, once. No answer within a second means no, and SoloPlay handles the item as usual, so it is mostly sold. Items that were already in the stash aren't offered.
 3. **Reservation:** after a yes the finder stashes the item, at most 3 items and 5 runes at a time. If nobody collected it after 3 games, or the space is needed, it is treated as a normal item again.
 4. **Handover:** whoever is between two games first joins the other one, if it has reached that difficulty. They meet at the stash in act 1 when the host is in town the next time. The guest waits up to 3 minutes.
 

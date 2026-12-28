@@ -27,7 +27,7 @@ Fertige Runenwörter zählen wie jedes andere Item. Für Runen und Basen gibt es
 |---|---|---|
 | Bedingung | dem Empfänger fehlt die Rune für ein Runenwort, das sein Build gerade herstellen will | richtige Sockelzahl für so ein Runenwort, und er hat noch keine Base dafür |
 | Level des Empfängers | egal | ab 40 |
-| Welche | jede, egal wie hoch oder niedrig | normal und überlegen, bereits gesockelt und leer |
+| Welche | jede, egal wie hoch oder niedrig | normal und überlegen, bereits gesockelt und leer, mit den Werten aus der Pickit-Zeile (z. B. Paladinschild mit Resistenzen) |
 
 Runen für Würfelrezepte oder zum Sockeln anderer Items zählen nicht als Bedarf des Empfängers.
 
@@ -36,30 +36,40 @@ Runen für Würfelrezepte oder zum Sockeln anderer Items zählen nicht als Bedar
 1. **Zuerst zählt der Eigenbedarf.** Was der Finder selbst braucht, bietet er nicht an: Ausrüstung, Söldner, Cube-Rezepte, Runenwörter, Crafting. Von mehreren gleichen Runen behält er so viele, wie seine eigenen Runenwörter brauchen, und bietet nur den Rest an.
 2. **Was auf den Mule soll:** Items auf `Config.AutoMule.Force` oder `Config.AutoMule.Trigger`.
 3. **Was nicht weitergegeben werden soll:** Quest-Items und einzigartige Charms (z. B. Annihilus, Fackel).
-4. **Edelsteine, Juwelen und ungesockelte Basen:** Sie werden nur für Würfelrezepte oder zum Sockeln gebraucht.
+4. **Edelsteine und Juwelen:** Sie werden nur für Würfelrezepte oder zum Sockeln gebraucht.
+5. **Magische Klassen-Items**, z. B. blaue Paladinschilde, Sorc-Orbs oder Druidenfelle. Normal, selten, Set und einzigartig werden geteilt. Zepter, Stäbe und Zauberstäbe kann jede Klasse tragen, sie werden auch in magisch geteilt.
 
 ## Ablauf
 
 ### 1. Wunschliste
 
-Jeder Bot schreibt nach `logs/Sharing.<Profil>.json`, was seinem Build fehlt, auch Runen und Basen für Runenwörter. Ab Level 40 nennt er zusätzlich Item-Typen für seine zwei schwächsten Slots. Schwach heißt: Die Level-Anforderung des getragenen Items liegt mindestens 15 unter dem Charakterlevel.
+Jeder Bot schreibt nach `logs/Sharing.<Profil>.json`, was er sucht, und zwar als Pickit-Zeilen, so wie SoloPlay sie für ihn geladen hat:
+
+| Art (`kind`) | Zeilen | ab Level |
+|---|---|---|
+| `final` | Final-Build, solange er kein passendes Item hat | jedem |
+| `rune` | Runen, die ihm für Runenwörter fehlen | jedem |
+| `base` | gesockelte Basen für Runenwörter, für die er noch keine hat | 40 |
+| `upgrade` | alle Ausrüstung, die er beim Leveln tragen würde | 40 |
+
+Werte wie Level oder Schwierigkeitsgrad stehen schon ausgerechnet in den Zeilen. Der Tier steht nicht darin, den berechnet der Empfänger selbst. Nicht auf der Liste stehen Tränke und anderer Verbrauch, Quest-Items, Zutaten für den Würfel und die Zeilen aus `.nip`-Dateien. Final-Charms stehen in einem eigenen Feld.
 
 Die anderen lesen die Listen beim Spielstart und bei jedem Stadtbesuch.
 
 ### 2. Aufheben
 
-Der Finder hebt seltene, Set- und einzigartige Items für andere auf, auch unidentifiziert, wenn sie
+Der Finder hebt auf, was auf eine Zeile eines anderen passt, auch unidentifiziert, wenn es noch passen könnte. Damit er nicht alles mitnimmt, gilt:
 
-- zum Final-Build eines anderen passen könnten oder
-- zu einem gesuchten Typ gehören und der andere sie tragen kann. Dafür geht er nie extra in die Stadt, um Platz zu schaffen.
+- **Upgrades** nur, wenn der andere sie tragen kann (Klasse, Level, Stärke, Geschick) und der Fundort nicht zu weit unter seinem Level liegt.
+- **Für Upgrades und Basen** geht er nie extra in die Stadt, um Platz zu schaffen.
+- **Höchstens 3 Items und 5 Runen** für andere gleichzeitig, reservierte und noch nicht angebotene zusammen.
+- **Nach einem Nein** hebt er dieselbe Sorte (gleiches Grund-Item, gleiche Qualität) in diesem Spiel für diesen Bot nicht mehr auf. Das gilt nicht für Basen, weil deren Zeilen die Werte genau vorgeben.
 
-Runen und passende Basen, die auf der Wunschliste eines anderen stehen, hebt er ebenfalls auf. Auch für Basen geht er nicht extra in die Stadt.
-
-So hebt ein Barbar auch einen seltenen Sorc-Orb auf, einen magischen aber nicht. Magische und gecraftete Items sowie Charms bietet er nur an, wenn er sie ohnehin schon hat.
+So hebt ein Barbar einen seltenen Sorc-Orb auf, einen magischen aber nicht. Charms bietet er nur an, wenn er sie ohnehin schon hat.
 
 ### 3. Nachfragen
 
-Beim ersten Stadtbesuch nach dem Fund fragt der Finder die passenden Bots, unidentifizierte Items erst nach dem Identifizieren. **Jeder Fund wird nur einmal angeboten.** Was schon vor dem Spiel in der Truhe oder im Inventar lag, bietet er nicht mehr an. Die Gefragten vergleichen das Item mit ihrer eigenen Ausrüstung und antworten `final`, `upgrade` oder `no`.
+Beim ersten Stadtbesuch nach dem Fund fragt der Finder alle Bots, bei denen eine Zeile passt, unidentifizierte Items erst nach dem Identifizieren. **Jeder Fund wird nur einmal angeboten.** Was schon vor dem Spiel in der Truhe oder im Inventar lag, bietet er nicht mehr an. Die Gefragten vergleichen das Item mit ihrer eigenen Ausrüstung und antworten `final`, `upgrade` oder `no`.
 
 - Er wartet höchstens eine Sekunde. **Keine Antwort zählt als Nein.**
 - Wollen es mehrere, gewinnt Final vor Upgrade, danach die größere Verbesserung.
@@ -89,7 +99,7 @@ Treffen sie sich nicht, bleibt das Item reserviert, und sie versuchen es zwische
 
 ## Beispiel
 
-Ein Barbar (Level 45) findet einen seltenen Orb. Die Sorc (Level 48) trägt noch einen Orb mit Level-Anforderung 20 und sucht deshalb Waffen.
+Ein Barbar (Level 45) findet einen seltenen Orb. Bei der Sorc (Level 48) steht eine Zeile für Orbs auf der Liste.
 
 1. Der Barbar hebt den Orb auf, identifiziert ihn und fragt in der Stadt nach.
 2. Die Sorc antwortet `upgrade`, 60 % besser. Der Barbar behält den Orb.
@@ -121,4 +131,3 @@ Einstellungen in `libs/SoloPlay/Settings/SharingConfig.js`:
 | `upgrades.enabled` | `true` | `false` = nur Final-Items und Runen |
 | `upgrades.minLevel` | `40` | Mindestlevel des Empfängers für Upgrades und Basen |
 | `upgrades.minGain` | `0.3` | nötige Verbesserung, 0.3 = 30 % |
-| `upgrades.soughtSlots` | `2` | für so viele schwache Slots sollen andere mitsammeln |

@@ -44,10 +44,6 @@
        * How much higher the tier must be than that of the equipped item, 0.3 = 30%
        */
       minGain: 0.3,
-      /**
-       * How many weak slots a profile asks others to pick up rare, set and unique items for. 0 = none
-       */
-      soughtSlots: 2,
     },
   };
 })(module);

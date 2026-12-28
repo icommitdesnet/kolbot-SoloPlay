@@ -802,7 +802,7 @@ declare global {
     maxReserved: number;
     maxRunes: number;
     expireGames: number;
-    upgrades: { enabled: boolean; minLevel: number; minGain: number; soughtSlots: number };
+    upgrades: { enabled: boolean; minLevel: number; minGain: number };
   }
 
   /** An item one profile keeps for another. gids change between games, so it is described by the last four fields. */
@@ -825,6 +825,12 @@ declare global {
     eth: number;
   }
 
+  /** A pickit line of the profile without its tier part, me.* is replaced by the values */
+  interface SharingWant {
+    kind: "final" | "rune" | "base" | "upgrade";
+    line: string;
+  }
+
   /** logs/Sharing.<profile>.json, written only by the profile itself */
   interface SharingFile {
     profile: string;
@@ -836,17 +842,10 @@ declare global {
     dexterity: number;
     /** Highest difficulty reached, 0 - 2 */
     difficulty: number;
-    /** Pickit lines of the final build without an item for them */
-    lines: string[];
+    /** What others can find for the profile, the final build comes first */
+    wants: SharingWant[];
     /** classids of the final charms still needed */
     charms: number[];
-    /** classids of the runes still needed for runewords */
-    runes: number[];
-    bases: SharingBase[];
-    /** Item types the leveling pickit gives a tier */
-    gearTypes: number[];
-    /** Item types others may pick up for our weak slots */
-    soughtTypes: number[];
     reservations: SharingReservation[];
     updated: number;
     /** Set out of game: whose game we are about to join */
@@ -856,7 +855,7 @@ declare global {
   interface SharingPeer {
     data: SharingFile;
     key: string;
-    rules: { rule: any[]; pickable: boolean }[];
+    rules: { rule: any[]; kind: SharingWant["kind"]; pickable: boolean }[];
   }
 
   interface SharingMessage {

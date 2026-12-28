@@ -28,10 +28,6 @@ const SharingIsCaring = (function () {
    */
   const PEER_MAX_AGE = Time.minutes(24 * 60);
   /**
-   * A slot counts as weak when its item is this many levels behind the character
-   */
-  const WEAK_SLOT_GAP = 15;
-  /**
    * Unidentified finds from areas this far below the receiver's level aren't worth picking up
    */
   const MAX_ILVL_GAP = 25;
@@ -44,7 +40,7 @@ const SharingIsCaring = (function () {
       maxReserved: 3,
       maxRunes: 5,
       expireGames: 3,
-      upgrades: { enabled: true, minLevel: 40, minGain: 0.3, soughtSlots: 2 },
+      upgrades: { enabled: true, minLevel: 40, minGain: 0.3 },
     };
 
     const file = "libs/SoloPlay/Settings/SharingConfig.js";
@@ -79,7 +75,7 @@ const SharingIsCaring = (function () {
   let reservations = [];
   /** @type {Map<number, SharingReservation>} Reserved items in this game */
   const reserved = new Map();
-  /** @type {Map<number, { peer: string, kind: string } | null>} Matches of items on the ground */
+  /** @type {Map<number, { peer: string, kind: SharingWant["kind"] } | null>} Matches of items on the ground */
   const groundMatches = new Map();
   /** @type {Map<number, boolean>} Items only picked up for others that nobody was asked about yet -> is it a rune */
   const pickedForOthers = new Map();
@@ -217,6 +213,30 @@ const SharingIsCaring = (function () {
   const getOwnedGear = function () {
     const merc = me.expansion ? Mercenary.getScoringMerc() : null;
     return me.getItemsEx().concat(merc ? merc.getItemsEx() : []);
+  };
+
+  /**
+   * The part of a pickit line that describes the item, as other profiles can use it: they have other values for me.*
+   * @param {string} text
+   * @returns {string}
+   */
+  const toSharedLine = function (text) {
+    return text.split("//")[0].toLowerCase()
+      .split("#").slice(0, 2).join("#").replace(/[\s#]+$/, "")
+      .replace(/\[charlvl\]/g, String(me.charlvl))
+      .replace(/\bme\.(\w+)/g, function (match, property) {
+        const value = me[property];
+        return typeof value === "number" || typeof value === "boolean" ? String(value) : "undefined";
+      });
+  };
+
+  /**
+   * @param {any[]} rule
+   * @returns {boolean} false if we already have as many as the line's [maxquantity]
+   */
+  const isQuantityOpen = function (rule) {
+    const limit = rule[2] && rule[2].MaxQuantity;
+    return !limit || NTIP.CheckQuantityOwned(rule[0] || null, rule[1] || null) < limit;
   };
 
   /** @returns {string[]} Final build pickit lines we don't have an item for */
@@ -479,63 +499,74 @@ const SharingIsCaring = (function () {
     return forRuneword || (Pickit.checkItemOwn(item).result === Pickit.Result.SOLOWANTS && isBetterBase(item));
   };
 
-  /** @returns {number[]} Item types our leveling pickit gives a tier */
-  const getGearTypes = function () {
-    const typeIds = NTIP._lists.get("type");
-    const types = [];
-    NTIP.SoloList.strArray.forEach(function (info) {
-      const line = info.string.toLowerCase();
-      if (!line.includes("[tier]")) return;
-      (line.match(/\[type\]\s*==\s*\w+/g) || []).forEach(function (match) {
-        const type = typeIds[match.split("==")[1].trim()];
-        if (type === undefined || types.includes(type)) return;
-        if ([sdk.items.type.BowQuiver, sdk.items.type.CrossbowQuiver].includes(type)) return;
-        types.push(type);
-      });
-    });
-    return types;
+  /**
+   * The pickit lines for the bases we want. Which file a line comes from isn't always known, so go by its text.
+   * @returns {string[]}
+   */
+  const getBaseLines = function () {
+    const bases = getWantedBases();
+    if (!bases.length) return [];
+    return NTIP.NoTier.strArray
+      .filter(function (info, index) {
+        const line = info.string.toLowerCase().replace(/\s+/g, "");
+        const sockets = (line.match(/\[sockets\]==\d+/g) || []).map(match => Number(match.split("==")[1]));
+        if (!sockets.some(count => count > 0)) return false;
+        const words = line.split("#")[0].match(/\w+/g) || [];
+        return bases.some(function (base) {
+          const type = getBaseStat("items", base.classid, "type");
+          return sockets.includes(base.sockets) && words.some(function (word) {
+            return (NTIPAliasClassID.hasOwnProperty(word) && NTIPAliasClassID[word] === base.classid)
+              || (NTIPAliasType.hasOwnProperty(word) && NTIPAliasType[word] === type);
+          });
+        }) && isQuantityOpen(NTIP.NoTier.list[index]);
+      })
+      .map(info => info.string);
+  };
+
+  /** @returns {string[]} The pickit lines for everything we would wear for now */
+  const getUpgradeLines = function () {
+    const upgrades = config.upgrades;
+    if (!upgrades.enabled || me.charlvl < upgrades.minLevel) return [];
+    const finalLines = getFinalLines().map(line => line.text);
+    return NTIP.SoloList.strArray
+      .filter(function (info, index) {
+        const line = info.string.toLowerCase();
+        return line.includes("[tier]") && !line.includes("quiver") && !finalLines.includes(info.string)
+          && isQuantityOpen(NTIP.SoloList.list[index]);
+      })
+      .map(info => info.string);
   };
 
   /**
-   * @param {number[]} gearTypes
-   * @returns {number[]} Item types for the slots that are furthest behind our level
+   * Our wish list: the pickit lines of everything others can find for us
+   * @returns {SharingWant[]}
    */
-  const getSoughtTypes = function (gearTypes) {
-    const upgrades = config.upgrades;
-    if (!upgrades.enabled || upgrades.soughtSlots < 1 || me.charlvl < upgrades.minLevel) return [];
-    const body = sdk.body;
-    // the most useful ones first, they win a tie
-    const slots = [
-      body.RightArm, body.Armor, body.Head, body.LeftArm, body.Neck,
-      body.RingRight, body.RingLeft, body.Gloves, body.Belt, body.Feet
-    ];
-    const weakSlots = slots
-      .map(function (loc) {
-        return { loc: loc, item: me.equipped.get(loc) };
-      })
-      .filter(function (slot) {
-        if (slot.item.isRuneword || slot.item.tier >= NTIP.MAX_TIER) return false;
-        // both hands are taken
-        return slot.loc !== body.LeftArm || slot.item.tier > -1 || !me.equipped.get(body.RightArm).twoHanded;
-      })
-      .map(function (slot) {
-        return { loc: slot.loc, gap: me.charlvl - Math.max(slot.item.lvlreq, 0) };
-      })
-      .filter(function (slot) {
-        return slot.gap >= WEAK_SLOT_GAP;
-      })
-      .sort(function (a, b) {
-        return b.gap - a.gap;
-      })
-      .slice(0, upgrades.soughtSlots);
-
-    return gearTypes.filter(function (type) {
-      // @ts-ignore - all that getBodyLoc reads
-      const locs = Item.getBodyLoc({ itemType: type, isInsertable: false, twoHanded: false, strictlyTwoHanded: false });
-      return weakSlots.some(function (slot) {
-        return locs.includes(slot.loc);
+  const getWants = function () {
+    /** @type {SharingWant[]} */
+    const wants = [];
+    /** @type {Set<string>} */
+    const known = new Set();
+    /**
+     * @param {SharingWant["kind"]} kind
+     * @param {string[]} lines
+     */
+    const add = function (kind, lines) {
+      lines.map(toSharedLine).forEach(function (line) {
+        if (known.has(line)) return;
+        known.add(line);
+        wants.push({ kind: kind, line: line });
       });
-    });
+    };
+
+    add("final", getOpenLines());
+    add("rune", Array.from(getMissingRunes().keys()).map(function (classid) {
+      return "[name] == " + Object.keys(NTIPAliasClassID).find(function (alias) {
+        return alias.endsWith("rune") && NTIPAliasClassID[alias] === classid;
+      });
+    }));
+    add("base", getBaseLines());
+    add("upgrade", getUpgradeLines());
+    return wants;
   };
 
   /**
@@ -561,7 +592,6 @@ const SharingIsCaring = (function () {
    */
   const getSlot = function (item) {
     if (isRune(item)) return "rune" + item.classid;
-    if (isSocketedBase(item)) return "base" + item.itemType;
     return item.isCharm ? "charm" + item.classid : "slot" + Item.getBodyLoc(item)[0];
   };
 
@@ -596,17 +626,17 @@ const SharingIsCaring = (function () {
       return result;
     }
 
-    if (isPromised(slot)) return result;
-
-    if (isSocketedBase(item)) {
-      // our own pickit has to want it too, otherwise we would sell it again
-      if (matchesBase(item, getWantedBases())
-        && NTIP.CheckItem(item, NTIP.NoTier) === Pickit.Result.WANTED
-        && isBetterBase(item)) {
-        result.value = "upgrade";
-      }
+    // our own pickit has to want the base too, otherwise we would sell it again
+    if (matchesBase(item, getWantedBases())
+      && NTIP.CheckItem(item, NTIP.NoTier) === Pickit.Result.WANTED
+      && isBetterBase(item)
+      && !isPromised("base" + item.itemType)) {
+      result.slot = "base" + item.itemType;
+      result.value = "upgrade";
       return result;
     }
+
+    if (isPromised(slot)) return result;
 
     if (item.isCharm) {
       getOpenCharms(item).length && (result.value = "final");
@@ -681,21 +711,21 @@ const SharingIsCaring = (function () {
         return;
       }
 
-      // written by a version that didn't share these yet
-      data.runes = data.runes || [];
-      data.bases = data.bases || [];
+      // the wish list of an older version can't be read, but what is reserved stays valid
+      data.wants = data.wants || [];
 
       const known = peers.get(data.profile);
-      const key = data.lines.join("\n");
+      const key = JSON.stringify(data.wants);
       peers.set(data.profile, {
         data: data,
         key: key,
         rules: known && known.key === key
           ? known.rules
-          : data.lines.map(function (text) {
-            const rule = NTIP.ParseLineInt(text, { line: 1, file: name, string: text });
+          : data.wants.map(function (want) {
+            const rule = NTIP.ParseLineInt(want.line, { line: 1, file: name, string: want.line });
             // lines without a quality would match nearly everything on the ground
-            return rule ? { rule: rule, pickable: /\[quality\]/i.test(text) } : null;
+            const pickable = want.kind === "rune" || want.line.includes("[quality]");
+            return rule ? { rule: rule, kind: want.kind, pickable: pickable } : null;
           }).filter(function (entry) {
             return !!entry;
           }),
@@ -729,7 +759,6 @@ const SharingIsCaring = (function () {
       // our own need comes first, so it may have been used up meanwhile, e.g. a rune
       item ? describe(reserved.get(gid), item) : removeReservation(gid);
     });
-    const gearTypes = getGearTypes();
     /** @type {SharingFile} */
     const data = {
       profile: me.profile,
@@ -740,12 +769,9 @@ const SharingIsCaring = (function () {
       strength: me.trueStr,
       dexterity: me.trueDex,
       difficulty: Math.max(sdk.difficulty.Difficulties.indexOf(me.data.highestDifficulty), me.diff),
-      lines: getOpenLines(),
-      charms: getOpenCharms(),
-      runes: Array.from(getMissingRunes().keys()),
-      bases: getWantedBases(),
-      gearTypes: gearTypes,
-      soughtTypes: getSoughtTypes(gearTypes),
+      wants: getWants(),
+      // several kinds of final charms share a classid
+      charms: Array.from(new Set(getOpenCharms())),
       reservations: reservations,
       updated: 0,
       visit: null,
@@ -763,84 +789,86 @@ const SharingIsCaring = (function () {
 
   /**
    * @param {ItemUnit} item
+   * @returns {number} the only class that can wear it, 255 = every class. Scepters, staves and wands aren't bound.
+   */
+  const getItemClass = function (item) {
+    return getBaseStat("itemtypes", item.itemType, "class");
+  };
+
+  /**
+   * @param {ItemUnit} item
    * @param {SharingPeer} peer
    * @returns {boolean}
    */
   const canUse = function (item, peer) {
-    const charclass = getBaseStat("itemtypes", item.itemType, "class");
+    const charclass = getItemClass(item);
     return item.lvlreq <= peer.data.level
       && item.strreq <= peer.data.strength
       && item.dexreq <= peer.data.dexterity
       && (charclass === 255 || charclass === peer.data.classid);
   };
 
-  /** @param {ItemUnit} item */
-  const isGoodQuality = function (item) {
-    return [sdk.items.quality.Rare, sdk.items.quality.Set, sdk.items.quality.Unique].includes(item.quality);
+  /**
+   * What another profile might want the item for, judged by its file alone
+   * @param {ItemUnit} item
+   * @param {SharingPeer} peer
+   * @returns {SharingWant["kind"] | null}
+   */
+  const getWantedKind = function (item, peer) {
+    const onGround = item.onGroundOrDropping;
+    if (item.isCharm) return !onGround && peer.data.charms.includes(item.classid) ? "final" : null;
+
+    const rune = isRune(item);
+    const base = isSocketedBase(item);
+    // the requirements of a base don't count, it may be for the merc
+    const upgrade = !rune && config.upgrades.enabled && canUse(item, peer)
+      && (!onGround || item.ilvl >= peer.data.level - MAX_ILVL_GAP);
+    // the list starts with the final build
+    const match = peer.rules.find(function (entry) {
+      if ((entry.kind === "rune") !== rune) return false;
+      if (entry.kind === "base" && !base) return false;
+      if (entry.kind === "upgrade" && !upgrade) return false;
+      return (!onGround || entry.pickable) && matchesRule(item, entry.rule);
+    });
+    return match ? match.kind : null;
   };
 
   /**
-   * Someone who might want an item on the ground, judged by the files alone
+   * Nobody wants magic items that only one class can wear
    * @param {ItemUnit} item
-   * @returns {{ peer: string, kind: string } | null}
+   * @returns {boolean}
+   */
+  const isMagicClassItem = function (item) {
+    return item.quality === sdk.items.quality.Magic && !item.isCharm && getItemClass(item) !== 255;
+  };
+
+  /**
+   * Someone who might want an item on the ground
+   * @param {ItemUnit} item
+   * @returns {{ peer: string, kind: SharingWant["kind"] } | null}
    */
   const findGroundMatch = function (item) {
-    /** @type {{ peer: string, kind: string } | null} */
+    /** @type {{ peer: string, kind: SharingWant["kind"] } | null} */
     let match = null;
-
-    if (isRune(item) || isSocketedBase(item)) {
-      peers.forEach(function (peer, profile) {
-        if (match || declinedKinds.has([profile, item.classid, item.quality].join(":"))) return;
-        if (isRune(item) ? peer.data.runes.includes(item.classid) : matchesBase(item, peer.data.bases)) {
-          match = { peer: profile, kind: isRune(item) ? "final" : "upgrade" };
-        }
-      });
-      return match;
-    }
-
-    if (item.isCharm || !isGoodQuality(item)) return null;
+    if (isMagicClassItem(item)) return match;
 
     peers.forEach(function (peer, profile) {
       if (match && match.kind === "final") return;
       if (declinedKinds.has([profile, item.classid, item.quality].join(":"))) return;
-      const isFinal = peer.rules.some(function (entry) {
-        return entry.pickable && matchesRule(item, entry.rule);
-      });
-
-      if (isFinal) {
-        match = { peer: profile, kind: "final" };
-      } else if (!match
-        && peer.data.soughtTypes.includes(item.itemType)
-        && item.ilvl >= peer.data.level - MAX_ILVL_GAP
-        && canUse(item, peer)) {
-        match = { peer: profile, kind: "upgrade" };
+      const kind = getWantedKind(item, peer);
+      if (kind && (!match || kind === "final")) {
+        match = { peer: profile, kind: kind };
       }
     });
 
     return match;
   };
 
-  /**
-   * @param {ItemUnit} item - identified
-   * @param {SharingPeer} peer
-   * @returns {boolean} Is it worth asking this profile?
-   */
-  const isCandidate = function (item, peer) {
-    if (item.isCharm) return peer.data.charms.includes(item.classid);
-    if (isRune(item)) return peer.data.runes.includes(item.classid);
-    if (isSocketedBase(item)) return matchesBase(item, peer.data.bases);
-    if (peer.rules.some(entry => matchesRule(item, entry.rule))) return true;
-    return config.upgrades.enabled
-      && peer.data.level >= config.upgrades.minLevel
-      && peer.data.gearTypes.includes(item.itemType)
-      && canUse(item, peer);
-  };
-
   /** @returns {ItemUnit[]} Items we have but don't need ourselves */
   const getSpareItems = function () {
     const qualities = [
-      sdk.items.quality.Magic, sdk.items.quality.Rare, sdk.items.quality.Set,
-      sdk.items.quality.Unique, sdk.items.quality.Crafted
+      sdk.items.quality.Normal, sdk.items.quality.Superior, sdk.items.quality.Magic,
+      sdk.items.quality.Rare, sdk.items.quality.Set, sdk.items.quality.Unique, sdk.items.quality.Crafted
     ];
     const muleFirst = Config.AutoMule.Force.concat(Config.AutoMule.Trigger);
     const spareRunes = getSpareRunes();
@@ -849,8 +877,8 @@ const SharingIsCaring = (function () {
       if (!item.isInStorage || !item.identified || item.questItem) return false;
       if (isRune(item)) {
         if (!spareRunes.has(item.gid)) return false;
-      } else if (item.isInsertable || !item.sellable
-        || !(qualities.includes(item.quality) || item.isRuneword || isSocketedBase(item))) {
+      } else if (item.isInsertable || !item.sellable || !qualities.includes(item.quality) || isMagicClassItem(item)
+        || !(item.isCharm || Item.getBodyLoc(item).length)) {
         return false;
       }
       if (item.isCharm && item.unique) return false;
@@ -909,22 +937,28 @@ const SharingIsCaring = (function () {
   const offerItems = function (lastChance) {
     if (!started) return;
     const MockItem = require("../Modules/MockItem");
-    /** @type {{ item: ItemUnit, id: number, asked: string[] }[]} */
+    /** @type {{ item: ItemUnit, id: number, asked: string[], forBase: string[] }[]} */
     const open = [];
 
     if (config.mode !== "on" || canReserve(true) || canReserve(false)) {
       getSpareItems().forEach(function (item) {
         if (offered.has(item.gid) || (config.mode === "on" && !canReserve(isRune(item)))) return;
         offered.add(item.gid);
+        /** @type {string[]} */
         const asked = [];
+        /** @type {string[]} */
+        const forBase = [];
         let snapshot = null;
         const id = offerId += 1;
         peers.forEach(function (peer, profile) {
-          if (!isCandidate(item, peer)) return;
+          const kind = getWantedKind(item, peer);
+          if (!kind) return;
           snapshot === null && (snapshot = MockItem.snapshot(item));
-          send(profile, { type: "offer", id: id, item: snapshot }) && asked.push(profile);
+          if (!send(profile, { type: "offer", id: id, item: snapshot })) return;
+          asked.push(profile);
+          kind === "base" && forBase.push(profile);
         });
-        asked.length && open.push({ item: item, id: id, asked: asked });
+        asked.length && open.push({ item: item, id: id, asked: asked, forBase: forBase });
       });
     }
 
@@ -945,7 +979,10 @@ const SharingIsCaring = (function () {
         const answer = answers.get(offer.id + ":" + profile);
         if (!answer) return;
         if (answer.value === "no") {
-          declinedKinds.add([profile, offer.item.classid, offer.item.quality].join(":"));
+          // the lines for bases say exactly what is needed, so the next one may fit
+          if (!offer.forBase.includes(profile)) {
+            declinedKinds.add([profile, offer.item.classid, offer.item.quality].join(":"));
+          }
           return;
         }
         replies.push(answer);
@@ -1463,8 +1500,8 @@ const SharingIsCaring = (function () {
         return own;
       }
       if (!canReserve(isRune(item), true)) return own;
-      // never go to town to make room for a mere upgrade
-      if (match.kind === "upgrade" && !Storage.Inventory.CanFit(item)) return own;
+      // never go to town to make room for a mere upgrade or a base
+      if (["upgrade", "base"].includes(match.kind) && !Storage.Inventory.CanFit(item)) return own;
 
       return {
         result: item.identified ? Pickit.Result.WANTED : Pickit.Result.UNID,
