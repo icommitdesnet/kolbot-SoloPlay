@@ -160,7 +160,7 @@ Finished runewords are shared like any other item. Runes and bases follow their 
 - **Runes:** any rune the receiver still misses for a runeword its build makes, at any level. Runes for cube recipes or for socketing other items are not shared. The finder first keeps what its own runewords and recipes need. If several profiles need the rune, it goes to one that has reached the difficulty of the finder's game, and among those to the first that answers.
 - **Bases:** normal and superior items with the right number of sockets for a runeword the receiver wants to make and has no base for yet. The receiver must be level 40 or higher.
 
-Magic items that only one class can wear, e.g. paladin shields or orbs, are not shared. Scepters, staves and wands are. Gems and jewels are not shared either. The limits can be changed in the config.
+Magic items that only one class can wear, e.g. paladin shields or orbs, are not shared. Scepters, staves and wands are. Gems, jewels and low quality items (cracked, crude, damaged) are not shared either. The limits can be changed in the config.
 
 ### How it works
 

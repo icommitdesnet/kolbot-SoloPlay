@@ -889,6 +889,8 @@ const SharingIsCaring = (function () {
   const findGroundMatch = function (item) {
     // gems and jewels are never offered, see getSpareItems
     if (isMagicClassItem(item) || (item.isInsertable && !isRune(item))) return null;
+    // some leveling lines allow cracked, crude etc. items, but they aren't offered later
+    if (item.quality === sdk.items.quality.LowQuality) return null;
     /** @type {{ peer: string, line: string } | null} */
     let match = null;
     peers.forEach(function (peer, profile) {
@@ -1670,7 +1672,7 @@ const SharingIsCaring = (function () {
       const item = me.getItem(-1, -1, gid);
       if (!item) return;
       pickedForOthers.set(gid, isRune(item));
-      log("Picked up " + item.prettyPrint.trim() + " for " + match.peer + ", line: " + match.line);
+      log("Picked up " + item.prettyPrint.trim() + " for " + match.peer + ", line: " + match.line, "picked" + gid);
     },
 
     /**
