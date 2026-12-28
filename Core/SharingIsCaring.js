@@ -1270,6 +1270,21 @@ const SharingIsCaring = (function () {
     }
   };
 
+  /**
+   * Misc.poll for out of game, the core libs aren't loaded there
+   * @param {() => boolean} check
+   * @param {number} timeout
+   * @returns {boolean}
+   */
+  const waitOutOfGame = function (check, timeout) {
+    const tick = getTickCount();
+    while (getTickCount() - tick < timeout) {
+      if (check()) return true;
+      delay(50);
+    }
+    return false;
+  };
+
   /** @returns {string[]} Out of game: profiles we have something for, or that have something for us */
   const getPartners = function () {
     const mine = readFile(filePath(me.profile));
@@ -1305,7 +1320,7 @@ const SharingIsCaring = (function () {
           invitation = null;
           if (!mine) continue;
           send(partner, { type: "visit", difficulty: mine.difficulty });
-          if (!Misc.poll(() => invitation && invitation.from === partner, VISIT_TIMEOUT, 50)) {
+          if (!waitOutOfGame(() => !!invitation && invitation.from === partner, VISIT_TIMEOUT)) {
             log("Asked " + partner + " for a visit: no invitation");
             continue;
           }
@@ -1326,7 +1341,7 @@ const SharingIsCaring = (function () {
             me.blockMouse = false;
           }
 
-          if (!Misc.poll(() => me.ingame && me.gameReady, Time.seconds(15), 500)) {
+          if (!waitOutOfGame(() => me.ingame && me.gameReady, Time.seconds(15))) {
             log("Failed to join " + partner);
           }
           while (me.ingame) {
@@ -1335,6 +1350,10 @@ const SharingIsCaring = (function () {
 
           return true;
         }
+      } catch (e) {
+        // the caller only writes errors to the console
+        log("Visit failed: " + e);
+        console.error(e);
       } finally {
         removeEventListener("copydata", onCopyData);
       }
