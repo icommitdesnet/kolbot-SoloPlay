@@ -377,7 +377,8 @@
       // get item cbf stat from olditem equipped on body location
       if (!canTele && item.getStatEx(sdk.stats.CannotbeFrozen)) {
         // check if we have cbf but make sure its not from the item we are trying to un-equip
-        if (!me.getStat(sdk.stats.CannotbeFrozen)) {
+        const eqItemCbf = eqItem ? eqItem.getStatEx(sdk.stats.CannotbeFrozen) : 0;
+        if (me.getStat(sdk.stats.CannotbeFrozen) <= eqItemCbf) {
           // Cannot be frozen is very important for Melee chars
           generalRating += _tierWeights.gen.get(sdk.stats.CannotbeFrozen);
         }
