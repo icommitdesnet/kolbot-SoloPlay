@@ -221,9 +221,10 @@ If they miss each other, the item stays reserved and they try again between late
 | `Wish lists found: ...` | the other profiles, and how many of their pickit lines were loaded |
 | `Picked up ... for ..., line: ...` | picked up for another profile because of this line |
 | `Asked about ...: ...` | the answers: `final`, `upgrade`, `no` or `no answer`. For gear with how much better or worse it is than what the receiver wears, e.g. `no (+12%)` or `no (-35%)`. `no tier`: none of its pickit lines rates the item |
-| `Keeping ... for ...` / `No longer keeping ...` | reserved / reservation ended |
+| `Keeping ... for ...` / `No longer keeping ...` | another profile wants it, so it is reserved (also shown in the manager's console) / reservation ended |
 | `Between two games, profiles to visit: ...` | who has something for us, or gets something from us |
 | `Visiting ... in ...` | joining as a guest |
+| `Joined ..., to give: ..., to get: ...` | the guest is in the game: the items to hand over and to receive, also shown in the manager's console |
 | `Gave ... to ...` / `Got ... from ...` | handed over / received, also shown in the manager's console |
 | `... didn't come to the stash` | the host left its game or didn't come to town in time |
 | `Couldn't publish ...` | our file wasn't updated, with the error behind it. The next town visit tries again |

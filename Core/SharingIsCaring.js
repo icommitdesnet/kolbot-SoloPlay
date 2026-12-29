@@ -826,6 +826,14 @@ const SharingIsCaring = (function () {
   };
 
   /**
+   * @param {SharingReservation} entry
+   * @returns {string} the item's name
+   */
+  const getName = function (entry) {
+    return entry.id.split("|").last().trim();
+  };
+
+  /**
    * Write our file if something changed
    * @returns {number} how many pickit lines our wish list has
    */
@@ -994,7 +1002,7 @@ const SharingIsCaring = (function () {
     describe(entry, item);
     reservations.push(entry);
     reserved.set(item.gid, entry);
-    log("Keeping " + text);
+    announce("Keeping " + text);
     Item.logger("Kept", item);
     Item.logItem("Kept", item, FOR_OTHERS + "for " + answer.from);
   };
@@ -1160,7 +1168,7 @@ const SharingIsCaring = (function () {
       const peer = peers.get(entry.to);
       entry.games += 1;
       if (entry.games > config.expireGames || !peer || peer.data.char !== entry.toChar) {
-        log("No longer keeping " + entry.id.split("|").last().trim() + " for " + entry.to);
+        log("No longer keeping " + getName(entry) + " for " + entry.to);
         removeReservation(gid);
       }
     });
@@ -1186,7 +1194,7 @@ const SharingIsCaring = (function () {
         reason = "it isn't on its wish list anymore";
       }
       if (!reason) return;
-      log("No longer keeping " + entry.id.split("|").last().trim() + " for " + entry.to + ", " + reason);
+      log("No longer keeping " + getName(entry) + " for " + entry.to + ", " + reason);
       removeReservation(gid);
     });
   };
@@ -1278,7 +1286,7 @@ const SharingIsCaring = (function () {
       waitFor(() => session.picked, Time.seconds(45), char);
       given.forEach(function (gid) {
         dropped.delete(gid);
-        const name = reserved.get(gid).id.split("|").last().trim();
+        const name = getName(reserved.get(gid));
         // the message can get lost, so what counts is whether the item is still there
         if (findOnGround(gid)) {
           log(partner + " left " + name + (pickUp(gid) ? ", took it back" : ", failed to take it back"));
@@ -1290,6 +1298,20 @@ const SharingIsCaring = (function () {
     }
 
     return true;
+  };
+
+  /**
+   * As a guest: show what the handover is about
+   * @param {string} partner
+   */
+  const announceVisit = function (partner) {
+    const peer = peers.get(partner);
+    const give = reservations.filter(entry => String.isEqual(entry.to, partner));
+    const get = peer ? peer.data.reservations.filter(function (entry) {
+      return String.isEqual(entry.to, me.profile) && entry.toChar === me.name;
+    }) : [];
+    announce("Joined " + partner + ", to give: " + (give.map(getName).join(", ") || "nothing")
+      + ", to get: " + (get.map(getName).join(", ") || "nothing"));
   };
 
   /**
@@ -1525,6 +1547,7 @@ const SharingIsCaring = (function () {
         restoreReservations(mine);
         guestWants = (mine.wants || []).slice();
         D2Bot.updateStatus("Sharing is Caring: visiting " + visit.partner);
+        announceVisit(visit.partner);
         const peer = peers.get(visit.partner);
 
         if (peer && Misc.poll(() => Misc.findPlayer(peer.data.char), Time.seconds(10), 500)

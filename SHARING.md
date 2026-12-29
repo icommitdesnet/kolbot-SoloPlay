@@ -122,12 +122,13 @@ Ein Barbar (Level 45) findet einen seltenen Orb. Bei der Sorc (Level 48) steht e
 | `Picked up … for …, line: …` | für einen anderen aufgehoben, genannt sind der erste, bei dem eine Zeile passt, und diese Zeile |
 | `Asked about …: …` | Antworten der Gefragten: `final`, `upgrade`, `no` oder `no answer` (nicht rechtzeitig geantwortet oder der Bot läuft nicht) |
 | `Asked nobody about …` | aufgehoben, passt aber nach dem Identifizieren auf keine Zeile mehr |
-| `Keeping … for …` | reserviert |
+| `Keeping … for …` | ein anderer will es, also reserviert; steht auch in der Konsole des Managers |
 | `Gave … to …` / `Got … from …` | übergeben / erhalten |
 | `Between two games, profiles to visit: …` | zwischen zwei Spielen: Bots, die etwas für ihn haben oder für die er etwas hat |
 | `Asked … for a visit: no invitation` | keine Einladung innerhalb von 5 Sekunden |
 | `… asks to visit us: …` | beim Gastgeber: eingeladen oder abgelehnt, mit Grund |
 | `Visiting … in …` / `Failed to join …` | tritt dem Spiel bei / Beitritt gescheitert |
+| `Joined …, to give: …, to get: …` | der Gast ist im Spiel: was er übergibt und was er bekommt; steht auch in der Konsole des Managers |
 | `… didn't come to the stash` | Treffen gescheitert |
 | `No longer keeping …` | Reservierung verfallen, bei Runen mit Grund: selbst gebraucht (`we need it ourselves`) oder nicht mehr gewünscht (`it isn't on its wish list anymore`) |
 | `Out of space, …` | Reservierungen wegen Platzmangel aufgegeben |
