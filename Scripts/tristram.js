@@ -89,8 +89,7 @@ function tristram () {
         sdk.quest.chest.StoneLambda
       ];
       let stones = getStones();
-      let stoneTick = getTickCount();
-      let retry = true;
+      const stoneTick = getTickCount();
 
       for (let i = 0; i < 5; i++) {
         for (let stone of stones) {
@@ -109,14 +108,11 @@ function tristram () {
             i--;
           }
 
-          if (getTickCount() - stoneTick < Time.minutes(2)) {
-            if (retry) {
-              stones = getStones();
-              stoneTick = getTickCount();
-            } else {
-              return false;
-            }
+          // they never react when the quest can't be done in this game, e.g. after entering act 2 without saving cain
+          if (getTickCount() - stoneTick > Time.minutes(4)) {
+            throw new Error("Failed to activate the Cairn Stones");
           }
+          stones = getStones();
           Attack.securePosition(me.x, me.y, { range: 10, duration: 1000 });
           delay(10);
         }
