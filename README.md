@@ -187,7 +187,7 @@ Normal and superior items have nothing to identify, so the finder asks while the
 
 1. Whichever of the two is between games first, or was just started, asks the other for an invitation and joins as a guest. It must have reached the difficulty of that game. A host takes one guest at a time.
 2. Before joining, the guest waits like a follower bot: at least 5 seconds after a game, plus the profile's `JoinDelay` from `AdvancedConfig.js` if it has one.
-3. The guest waits at the act 1 stash for up to 3 minutes. The host doesn't interrupt its run, it comes to the stash on its next town visit.
+3. The guest waits at the act 1 stash for up to 3 minutes. As soon as the guest is there, the host interrupts its run and comes to town, the same way SoloPlay does when it needs potions. If it can't leave right now, e.g. in some boss fights or on the Arreat Summit, it comes as soon as it can.
 4. Both drop what they keep for the other and pick up what is theirs, so items can go both ways. The giver tries to take back what is left on the ground.
 5. The guest leaves, visits the next profile if there is one, and then makes its own game. The host carries on.
 
@@ -223,13 +223,14 @@ If they miss each other, the item stays reserved and they try again between late
 | `Wish lists found: ...` | the other profiles, and how many of their pickit lines were loaded |
 | `Picked up ... for ..., line: ...` | picked up for another profile because of this line |
 | `Asked about ...: ...` | the answers: `final`, `upgrade`, `no` or `no answer`. For gear with how much better or worse it is than what the receiver wears, e.g. `no (+12%)` or `no (-35%)`. `no tier`: none of its pickit lines rates the item |
-| `Keeping ... for ...` / `No longer keeping ...` | another profile wants it, so it is reserved (also shown in the manager's console) / reservation ended |
+| `Keeping ... for ...` / `No longer keeping ...` | another profile wants it, so it is reserved (also shown in the manager's console, with the item's picture) / reservation ended |
 | `Left ... behind, ... wanted it` / `Went back for ... but didn't get it, ...` | the yes for an item on the ground came too late, or it couldn't be picked up |
 | `Between two games, profiles to visit: ...` | who has something for us, or gets something from us |
 | `Visiting ... in ...` | joining as a guest |
 | `Joined ..., to give: ..., to get: ...` | the guest is in the game: the items to hand over and to receive, also shown in the manager's console |
-| `Gave ... to ...` / `Got ... from ...` | handed over / received, also shown in the manager's console |
-| `... didn't come to the stash` | the host left its game or didn't come to town in time |
+| `... waits at the stash, going to town` | the host interrupts its run for its guest |
+| `Got ... from ...` | handed over, written by the receiver, also shown in the manager's console |
+| `Visit to ... aborted: ...` | written by the guest with the reason, e.g. `didn't come to the stash`, also shown in the manager's console |
 | `Couldn't publish ...` | our file wasn't updated, with the error behind it. The next town visit tries again |
 | `... failed: ...` | an error in another step, with the place in the code. Each error is logged once per game |
 

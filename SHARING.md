@@ -96,7 +96,7 @@ Bei Runen endet sie auch, wenn der Finder die Rune inzwischen selbst für ein Ru
 1. Wer von beiden zuerst zwischen zwei Spielen ist, tritt als Gast dem Spiel des anderen bei. Das gilt auch direkt nach dem Start des Profils. Er muss dessen Schwierigkeitsgrad schon erreicht haben.
    Vor dem Beitritt wartet er wie ein Follower-Bot: nach einem Spiel mindestens 5 Sekunden (`JoinGameDelay` in `StarterConfig.js` ist darin enthalten), dazu das `JoinDelay` des Profils, falls es in `AdvancedConfig.js` eines hat. Direkt nach dem Start des Profils zählt nur das `JoinDelay`.
 2. Der Gast wartet an der Truhe in Akt 1, höchstens 3 Minuten.
-3. Der Gastgeber bricht nichts ab. Er kommt bei seinem nächsten Stadtbesuch dazu und wartet höchstens 20 Sekunden.
+3. Sobald der Gast an der Truhe steht, unterbricht der Gastgeber seinen Run und kommt in die Stadt, so wie SoloPlay es bei fehlenden Tränken macht. Kann er gerade nicht weg, z. B. in manchen Bosskämpfen oder am Arreat Summit, kommt er, sobald es geht. Er wartet höchstens 20 Sekunden.
 4. Beide legen ab, was für den anderen reserviert ist, und heben auf, was für sie bestimmt ist. Es geht also in beide Richtungen.
 5. Was liegen bleibt, z. B. weil das Inventar voll ist, versucht der Geber wieder mitzunehmen.
 6. Der Gast verlässt das Spiel und startet sein eigenes. Der Gastgeber spielt weiter.
@@ -110,7 +110,7 @@ Ein Barbar (Level 45) findet einen seltenen Orb. Bei der Sorc (Level 48) steht e
 1. Der Barbar hebt den Orb auf, identifiziert ihn und fragt in der Stadt nach.
 2. Die Sorc antwortet `upgrade`, 60 % besser. Der Barbar behält den Orb.
 3. Das Spiel der Sorc endet zuerst. Sie tritt dem Spiel des Barbaren bei und wartet an der Truhe.
-4. Beim nächsten Stadtbesuch legt der Barbar den Orb ab, die Sorc hebt ihn auf und geht.
+4. Der Barbar unterbricht seinen Run, kommt in die Stadt und legt den Orb ab, die Sorc hebt ihn auf und geht.
 
 ## Nachschauen und einstellen
 
@@ -125,14 +125,15 @@ Ein Barbar (Level 45) findet einen seltenen Orb. Bei der Sorc (Level 48) steht e
 | `Asked about …: …` | Antworten der Gefragten: `final`, `upgrade`, `no` oder `no answer` (nicht rechtzeitig geantwortet oder der Bot läuft nicht) |
 | `Asked nobody about …` | aufgehoben, passt aber nach dem Identifizieren auf keine Zeile mehr |
 | `Left … behind, … wanted it` / `Went back for … but didn't get it, …` | das Ja für ein Item am Boden kam zu spät, oder es ließ sich nicht aufheben |
-| `Keeping … for …` | ein anderer will es, also reserviert; steht auch in der Konsole des Managers |
-| `Gave … to …` / `Got … from …` | übergeben / erhalten |
+| `Keeping … for …` | ein anderer will es, also reserviert; steht auch in der Konsole des Managers, mit Bild des Items |
+| `… waits at the stash, going to town` | der Gastgeber unterbricht seinen Run für den Gast |
+| `Got … from …` | übergeben; das schreibt nur der Empfänger, auch in die Konsole des Managers |
 | `Between two games, profiles to visit: …` | zwischen zwei Spielen: Bots, die etwas für ihn haben oder für die er etwas hat |
 | `Asked … for a visit: no invitation` | keine Einladung innerhalb von 5 Sekunden |
 | `… asks to visit us: …` | beim Gastgeber: eingeladen oder abgelehnt, mit Grund |
-| `Visiting … in …` / `Failed to join …` | tritt dem Spiel bei / Beitritt gescheitert |
+| `Visiting … in …` | tritt dem Spiel bei |
 | `Joined …, to give: …, to get: …` | der Gast ist im Spiel: was er übergibt und was er bekommt; steht auch in der Konsole des Managers |
-| `… didn't come to the stash` | Treffen gescheitert |
+| `Visit to … aborted: …` | der Gast bricht ab, mit Grund, z. B. `didn't come to the stash`; steht auch in der Konsole des Managers |
 | `No longer keeping …` | Reservierung verfallen, bei Runen mit Grund: selbst gebraucht (`we need it ourselves`) oder nicht mehr gewünscht (`it isn't on its wish list anymore`) |
 | `Out of space, …` | Reservierungen wegen Platzmangel aufgegeben |
 | `Would share …` / `Would pick up …` | nur im Modus `"log"`: wäre geteilt / aufgehoben worden |

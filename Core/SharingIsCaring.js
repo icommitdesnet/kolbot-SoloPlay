@@ -195,6 +195,26 @@ const SharingIsCaring = (function () {
   };
 
   /**
+   * Like Item.logItem, so the manager shows the item's picture. That one leaves out bases and most gear.
+   * @param {string} text
+   * @param {ItemUnit} item
+   */
+  const announceItem = function (text, item) {
+    const lastArea = DataFile.getStats().lastArea;
+    D2Bot.printToItemLog({
+      title: new Date().dateStamp().replace(/\//g, "-") + " Sharing is Caring: " + text,
+      description: (Item.getItemDesc(item) || "") + (lastArea ? "\n\\xffc0Area: " + lastArea : "")
+        + "$" + (item.ethereal ? ":eth" : ""),
+      image: Item.getItemCode(item),
+      textColor: item.quality,
+      itemColor: item.getColor() || -1,
+      invTrans: getBaseStat("items", item.classid, "InvTrans") || 0,
+      header: "",
+      sockets: Item.getItemSockets(item),
+    });
+  };
+
+  /**
    * The console is only visible in the game window, so errors go to the log too, each one once per game
    * @param {string} what - what didn't work
    * @param {Error} error
@@ -1026,9 +1046,9 @@ const SharingIsCaring = (function () {
     describe(entry, item);
     reservations.push(entry);
     reserved.set(item.gid, entry);
-    announce("Keeping " + text);
+    log("Keeping " + text);
+    announceItem("Keeping " + text, item);
     Item.logger("Kept", item);
-    Item.logItem("Kept", item, FOR_OTHERS + "for " + answer.from);
   };
 
   /**
@@ -1363,20 +1383,23 @@ const SharingIsCaring = (function () {
    * Both sides run this at the act 1 stash: drop what the other one gets, then pick up what is ours
    * @param {string} char
    * @param {number} timeout - how long to wait for the other one to come to the stash
-   * @returns {boolean} false if the other one never came
+   * @param {(rest: number) => void} [onWait] - gets the time that is left, in ms
+   * @returns {string} why it didn't work, "" if it did
    */
-  const exchange = function (char, timeout) {
+  const exchange = function (char, timeout, onWait) {
     const partner = session.partner;
+    const start = getTickCount();
     let lastCall = 0;
 
     const met = waitFor(function () {
+      onWait && onWait(Math.max(timeout - (getTickCount() - start), 0));
       if (getTickCount() - lastCall > 2000 || !lastCall) {
         lastCall = getTickCount();
         send(partner, { type: "here" });
       }
       return session.here;
     }, timeout, char);
-    if (!met) return false;
+    if (!met) return Misc.findPlayer(char) ? "didn't come to the stash" : "left the game";
 
     // a lot can happen between the last check and the meeting
     loadPeers();
@@ -1411,12 +1434,12 @@ const SharingIsCaring = (function () {
           log(partner + " left " + name + (pickUp(gid) ? ", took it back" : ", failed to take it back"));
           return;
         }
-        announce("Gave " + name + " to " + partner);
+        // only the receiver reports it
         removeReservation(gid);
       });
     }
 
-    return true;
+    return session.drop ? "" : "didn't drop anything";
   };
 
   /**
@@ -1460,6 +1483,16 @@ const SharingIsCaring = (function () {
       dropped.clear();
       me.act !== act && Town.goToTown(act);
     }
+  };
+
+  /**
+   * Our guest waits at the stash: interrupt the run the way SoloPlay does for potions. Town.doChores then serves it.
+   * The guest calls every 2 seconds, so it works out later if we can't leave right now, e.g. in a boss fight.
+   */
+  const hurryToGuest = function () {
+    if (!guest || me.inTown || busy || SoloEvents.townChicken.running || !me.canTpToTown()) return;
+    log(guest.profile + " waits at the stash, going to town", "hurry" + guest.tick);
+    me.emit("townChicken", "townCheck");
   };
 
   /**
@@ -1527,7 +1560,10 @@ const SharingIsCaring = (function () {
 
       break;
     case "here":
-      session && session.partner === message.from && (session.here = true);
+      if (session && session.partner === message.from) {
+        session.here = true;
+        hurryToGuest();
+      }
 
       break;
     case "drop":
@@ -1620,7 +1656,8 @@ const SharingIsCaring = (function () {
 
           log("Visiting " + partner + " in " + invitation.game);
           D2Bot.printToConsole("Sharing is Caring: joining " + partner, sdk.colors.D2Bot.DarkGold);
-          D2Bot.updateStatus("Sharing is Caring: joining " + partner);
+          const host = readFile(filePath(partner));
+          D2Bot.updateStatus("Sharing is Caring: joining " + (host ? host.char + " in " : "") + invitation.game);
           mine.visit = { partner: partner, game: invitation.game, time: Date.now() };
           FileAction.write(filePath(me.profile), JSON.stringify(mine));
           Starter.LocationEvents.openJoinGameWindow();
@@ -1634,8 +1671,8 @@ const SharingIsCaring = (function () {
             me.blockMouse = false;
           }
 
-          if (!waitOutOfGame(() => me.ingame && me.gameReady, Time.seconds(15))) {
-            log("Failed to join " + partner);
+          if (!waitOutOfGame(() => me.ingame && me.gameReady, Time.seconds(15)) && !me.ingame) {
+            announce("Visit to " + partner + " aborted: failed to join " + invitation.game);
           }
           while (me.ingame) {
             delay(1000);
@@ -1646,7 +1683,7 @@ const SharingIsCaring = (function () {
         }
       } catch (e) {
         // the caller only writes errors to the console
-        log("Visit failed: " + e);
+        announce("Visit failed: " + e);
         console.error(e);
       } finally {
         removeEventListener("copydata", onCopyData);
@@ -1671,16 +1708,31 @@ const SharingIsCaring = (function () {
         loadPeers();
         restoreReservations(mine);
         guestWants = (mine.wants || []).slice();
-        D2Bot.updateStatus("Sharing is Caring: visiting " + visit.partner);
         announceVisit(visit.partner);
         const peer = peers.get(visit.partner);
+        const char = peer ? peer.data.char : "";
+        let shown = -1;
+        /** @param {number} rest */
+        const showStatus = function (rest) {
+          const seconds = Math.ceil(rest / 1000);
+          if (seconds === shown) return;
+          shown = seconds;
+          D2Bot.updateStatus("Sharing is Caring: visiting " + char + " in " + me.gamename + " (" + seconds + "s)");
+        };
+        let problem = "";
 
-        if (peer && Misc.poll(() => Misc.findPlayer(peer.data.char), Time.seconds(10), 500)
-          && Town.goToTown(1) && Town.move("stash")) {
-          exchange(peer.data.char, GUEST_TIMEOUT) || log(visit.partner + " didn't come to the stash");
+        if (!peer || !Misc.poll(() => Misc.findPlayer(char), Time.seconds(10), 500)) {
+          problem = "it isn't in the game";
+        } else {
+          showStatus(GUEST_TIMEOUT);
+          problem = Town.goToTown(1) && Town.move("stash")
+            ? exchange(char, GUEST_TIMEOUT, showStatus)
+            : "we didn't get to the stash";
         }
+        problem && announce("Visit to " + visit.partner + " aborted: " + problem);
       } catch (e) {
         logError("Visit failed", e);
+        announce("Visit to " + visit.partner + " aborted: " + e);
       } finally {
         removeEventListener("copydata", onCopyData);
         // the next normal game publishes the rest again
