@@ -66,11 +66,13 @@ Der Finder hebt auf, was auf eine Zeile eines anderen passt, auch unidentifizier
 - **Höchstens 3 Items und 5 Runen** für andere gleichzeitig, reservierte und noch nicht angebotene zusammen.
 - **Nach einem Nein** hebt er dieselbe Sorte (gleiches Grund-Item, gleiche Qualität) in diesem Spiel für diesen Bot nicht mehr auf. Das gilt nicht für gesockelte Basen, weil die nächste eine andere Sockelzahl haben kann.
 
+**Weiße Items (normal und superior)** muss niemand identifizieren. Deshalb fragt der Finder schon, wenn sie noch am Boden liegen, und hebt sie erst nach einem Ja auf. Er wartet nicht auf die Antworten, sondern spielt weiter, sie dürfen bis zu einer Minute dauern. Ist er dann schon weitergelaufen, geht er zurück, sobald keine Monster in der Nähe sind und solange er noch in derselben Area ist. Sonst bleibt das Item liegen. Weiße Items, die er ohnehin zum Verkaufen aufhebt, bietet er wie alles andere in der Stadt an.
+
 So hebt ein Barbar einen seltenen Sorc-Orb auf, einen magischen aber nicht. Charms bietet er nur an, wenn er sie ohnehin schon hat.
 
 ### 3. Nachfragen
 
-Beim ersten Stadtbesuch nach dem Fund fragt der Finder alle Bots, bei denen eine Zeile passt, unidentifizierte Items erst nach dem Identifizieren. **Jeder Fund wird nur einmal angeboten.** Was schon vor dem Spiel in der Truhe oder im Inventar lag, bietet er nicht mehr an. Die Gefragten vergleichen das Item mit ihrer eigenen Ausrüstung und antworten `final`, `upgrade` oder `no`.
+Für alles, was nicht schon am Boden angefragt wurde: Beim ersten Stadtbesuch nach dem Fund fragt der Finder alle Bots, bei denen eine Zeile passt, unidentifizierte Items erst nach dem Identifizieren. **Jeder Fund wird nur einmal angeboten.** Was schon vor dem Spiel in der Truhe oder im Inventar lag, bietet er nicht mehr an. Die Gefragten vergleichen das Item mit ihrer eigenen Ausrüstung und antworten `final`, `upgrade` oder `no`.
 
 - Er wartet höchstens eine Sekunde. **Keine Antwort zählt als Nein.**
 - Wollen es mehrere, gewinnt Final vor Upgrade, danach die größere Verbesserung.
@@ -122,6 +124,7 @@ Ein Barbar (Level 45) findet einen seltenen Orb. Bei der Sorc (Level 48) steht e
 | `Picked up … for …, line: …` | für einen anderen aufgehoben, genannt sind der erste, bei dem eine Zeile passt, und diese Zeile |
 | `Asked about …: …` | Antworten der Gefragten: `final`, `upgrade`, `no` oder `no answer` (nicht rechtzeitig geantwortet oder der Bot läuft nicht) |
 | `Asked nobody about …` | aufgehoben, passt aber nach dem Identifizieren auf keine Zeile mehr |
+| `Left … behind, … wanted it` / `Went back for … but didn't get it, …` | das Ja für ein Item am Boden kam zu spät, oder es ließ sich nicht aufheben |
 | `Keeping … for …` | ein anderer will es, also reserviert; steht auch in der Konsole des Managers |
 | `Gave … to …` / `Got … from …` | übergeben / erhalten |
 | `Between two games, profiles to visit: …` | zwischen zwei Spielen: Bots, die etwas für ihn haben oder für die er etwas hat |

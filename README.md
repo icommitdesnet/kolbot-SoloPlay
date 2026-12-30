@@ -168,7 +168,9 @@ Magic items that only one class can wear, e.g. paladin shields or orbs, are not 
 
 **2. Picking up.** The finder picks up what matches a line of another profile. Its own needs always come first. Only runes are worth an extra trip to town to make room. After a "no", it doesn't pick up the same base item in the same quality for that profile again in this game. Socketed bases are exempt from this, because the next one may have the right sockets.
 
-**3. Question.** At the next town visit after a find, the finder asks every profile with a matching line, once per item. The receiver compares the item with its own gear and answers `final`, `upgrade` or `no`.
+Normal and superior items have nothing to identify, so the finder asks while they are still on the ground, and picks them up only after a yes. It doesn't wait for the answers but plays on, they can take up to a minute. If it has moved on by then, it goes back as soon as no monsters are near, as long as it is still in the same area. Otherwise the item stays behind. Normal items that are picked up to sell anyway are asked about in town like everything else.
+
+**3. Question.** For everything else: at the next town visit after a find, the finder asks every profile with a matching line, once per item. The receiver compares the item with its own gear and answers `final`, `upgrade` or `no`.
 
 - No answer within a second counts as a no. This happens when the other profile is between two games, loading or visiting someone.
 - If several profiles want an item, final build items win over upgrades, then the bigger gain wins. Runes follow the rule above.
@@ -222,6 +224,7 @@ If they miss each other, the item stays reserved and they try again between late
 | `Picked up ... for ..., line: ...` | picked up for another profile because of this line |
 | `Asked about ...: ...` | the answers: `final`, `upgrade`, `no` or `no answer`. For gear with how much better or worse it is than what the receiver wears, e.g. `no (+12%)` or `no (-35%)`. `no tier`: none of its pickit lines rates the item |
 | `Keeping ... for ...` / `No longer keeping ...` | another profile wants it, so it is reserved (also shown in the manager's console) / reservation ended |
+| `Left ... behind, ... wanted it` / `Went back for ... but didn't get it, ...` | the yes for an item on the ground came too late, or it couldn't be picked up |
 | `Between two games, profiles to visit: ...` | who has something for us, or gets something from us |
 | `Visiting ... in ...` | joining as a guest |
 | `Joined ..., to give: ..., to get: ...` | the guest is in the game: the items to hand over and to receive, also shown in the manager's console |
@@ -239,7 +242,8 @@ Everything is in `Core/SharingIsCaring.js`, a global object with a few hooks tha
 | `outOfGameCheck()` | `OOG/OOGOverrides.js`, in the lobby | visit other profiles |
 | `inGameCheck()` | `SoloPlay.js`, at the start of a game | true if this game was a visit: hand over and leave |
 | `start()` | `SoloPlay.js`, after all pickit lines are loaded | read the wish lists, restore reservations, write our own list |
-| `checkItem()`, `onPicked()` | `Core/PickitOverrides.js` | pick up items for others |
+| `checkItem()`, `onPicked()` | `Core/PickitOverrides.js` | pick up items for others, ask about normal and superior items on the ground |
+| `collect()` | `Pickit.pickItems` in `Core/PickitOverrides.js` | go back for an item on the ground that somebody wants |
 | `townVisit()` | `Town.doChores` in `Core/TownOverrides.js` | offer new finds, serve a waiting guest |
 | `beforeSelling()` | `Town.clearInventory` in `Core/TownOverrides.js` | last chance to offer before items are sold |
 | `keepItem()` | town, mule and `[maxquantity]` checks | true for items reserved for others |

@@ -22,6 +22,10 @@ const SharingIsCaring = (function () {
   const FILE_PREFIX = "Sharing.";
   const ANSWER_TIMEOUT = 1000;
   /**
+   * For items that are still on the ground: we play on meanwhile, so busy profiles can take longer
+   */
+  const GROUND_ANSWER_TIMEOUT = Time.minutes(1);
+  /**
    * Out of game there is time, and the host only answers between two actions
    */
   const VISIT_TIMEOUT = Time.seconds(5);
@@ -87,6 +91,10 @@ const SharingIsCaring = (function () {
   const groundMatches = new Map();
   /** @type {Map<number, boolean>} Items only picked up for others that nobody was asked about yet -> is it a rune */
   const pickedForOthers = new Map();
+  /** @type {Map<number, SharingGroundOffer>} Items the others were asked about before picking them up */
+  const groundOffers = new Map();
+  /** Are we on the way back to an item? */
+  let collecting = false;
   /** @type {Set<number>} Items on the ground that are meant for the other profile */
   const dropped = new Set();
   /** @type {Set<number>} Items the others were already asked about. Everything gets one chance, when it is found. */
@@ -939,27 +947,43 @@ const SharingIsCaring = (function () {
     return match;
   };
 
-  /** @returns {ItemUnit[]} Items we have but don't need ourselves */
-  const getSpareItems = function () {
+  /**
+   * @param {ItemUnit} item - no rune
+   * @returns {boolean} Is it a kind of item we offer?
+   */
+  const isShareable = function (item) {
     const qualities = [
       sdk.items.quality.Normal, sdk.items.quality.Superior, sdk.items.quality.Magic,
       sdk.items.quality.Rare, sdk.items.quality.Set, sdk.items.quality.Unique, sdk.items.quality.Crafted
     ];
+    return !item.isInsertable && item.sellable && qualities.includes(item.quality) && !isMagicClassItem(item)
+      && !!(item.isCharm || Item.getBodyLoc(item).length);
+  };
+
+  /**
+   * @param {ItemUnit} item
+   * @returns {boolean} Do SoloPlay's systems or AutoMule want it?
+   */
+  const isKeptOtherwise = function (item) {
     const muleFirst = Config.AutoMule.Force.concat(Config.AutoMule.Trigger);
+    return Town.systemsKeep(item) || AutoMule.matchItem(item, muleFirst);
+  };
+
+  /** @returns {ItemUnit[]} Items we have but don't need ourselves */
+  const getSpareItems = function () {
     const spareRunes = getSpareRunes();
 
     return me.getItemsEx().filter(function (item) {
       if (!item.isInStorage || !item.identified || item.questItem) return false;
       if (isRune(item)) {
         if (!spareRunes.has(item.gid)) return false;
-      } else if (item.isInsertable || !item.sellable || !qualities.includes(item.quality) || isMagicClassItem(item)
-        || !(item.isCharm || Item.getBodyLoc(item).length)) {
+      } else if (!isShareable(item)) {
         return false;
       }
       if (item.isCharm && item.unique) return false;
       if (reserved.has(item.gid)) return false;
       if (item.isInInventory && Storage.Inventory.IsLocked(item, Config.Inventory)) return false;
-      if (Town.systemsKeep(item) || AutoMule.matchItem(item, muleFirst)) return false;
+      if (isKeptOtherwise(item)) return false;
       if (isSocketedBase(item)) return !isOwnBase(item);
       return [Pickit.Result.UNWANTED, Pickit.Result.TRASH, Pickit.Result.WANTED]
         .includes(Pickit.checkItemOwn(item).result);
@@ -1008,6 +1032,44 @@ const SharingIsCaring = (function () {
   };
 
   /**
+   * @param {ItemUnit} item
+   * @returns {SharingFind} what we need to know when the answers are there, a unit on the ground may be gone by then
+   */
+  const toFind = function (item) {
+    return {
+      name: item.prettyPrint.trim(), classid: item.classid, quality: item.quality, isBase: isSocketedBase(item),
+    };
+  };
+
+  /**
+   * Log the answers and remember who doesn't want more of the same
+   * @param {SharingFind} find
+   * @param {string[]} asked
+   * @param {(profile: string) => SharingMessage | undefined} getAnswer
+   * @returns {SharingMessage[]} everyone who wants it, the best one first
+   */
+  const judgeAnswers = function (find, asked, getAnswer) {
+    /** @type {SharingMessage[]} */
+    const replies = [];
+    /** @type {string[]} */
+    const results = [];
+    asked.forEach(function (profile) {
+      const answer = getAnswer(profile);
+      const detail = answer && answer.detail ? " (" + answer.detail + ")" : "";
+      results.push(profile + " " + (answer ? answer.value : "no answer") + detail);
+      if (!answer) return;
+      if (answer.value === "no") {
+        // bases differ by their sockets, so the next one may fit
+        !find.isBase && declined.add([profile, find.classid, find.quality].join(":"));
+        return;
+      }
+      replies.push(answer);
+    });
+    log("Asked about " + find.name + ": " + results.join(", "));
+    return replies.sort(compareAnswers);
+  };
+
+  /**
    * Ask the other profiles once about everything new that we don't need. No answer counts as a no.
    * @param {boolean} lastChance - the items are sold after this
    */
@@ -1050,26 +1112,9 @@ const SharingIsCaring = (function () {
     /** @type {{ item: ItemUnit, answers: SharingMessage[] }[]} */
     const takers = [];
     open.forEach(function (offer) {
-      /** @type {SharingMessage[]} */
-      const replies = [];
-      /** @type {string[]} */
-      const results = [];
-      offer.asked.forEach(function (profile) {
-        const answer = answers.get(offer.id + ":" + profile);
-        const detail = answer && answer.detail ? " (" + answer.detail + ")" : "";
-        results.push(profile + " " + (answer ? answer.value : "no answer") + detail);
-        if (!answer) return;
-        if (answer.value === "no") {
-          // bases differ by their sockets, so the next one may fit
-          if (!isSocketedBase(offer.item)) {
-            declined.add([profile, offer.item.classid, offer.item.quality].join(":"));
-          }
-          return;
-        }
-        replies.push(answer);
+      const replies = judgeAnswers(toFind(offer.item), offer.asked, function (profile) {
+        return answers.get(offer.id + ":" + profile);
       });
-      log("Asked about " + offer.item.prettyPrint.trim() + ": " + results.join(", "));
-      replies.sort(compareAnswers);
       replies.length && takers.push({ item: offer.item, answers: replies });
     });
     answers.clear();
@@ -1091,6 +1136,80 @@ const SharingIsCaring = (function () {
 
     lastChance && pickedForOthers.clear();
     publish();
+  };
+
+  // ############################################## //
+  /* ##### Asking before we pick something up ##### */
+  // ############################################## //
+
+  /**
+   * @param {ItemUnit} item
+   * @returns {boolean} Nothing to identify, so the others can judge it while it is still on the ground
+   */
+  const isPlain = function (item) {
+    return item.identified && !isRune(item)
+      && [sdk.items.quality.Normal, sdk.items.quality.Superior].includes(item.quality);
+  };
+
+  /**
+   * Doesn't wait for the answers, onCopyData collects them while we play on
+   * @param {ItemUnit} item
+   */
+  const askFromGround = function (item) {
+    if (offered.has(item.gid) || groundMatches.has(item.gid)) return;
+    // not remembered, there may be room later
+    if (!canReserve(false, true) || !Storage.Inventory.CanFit(item)) return;
+    /** @type {Map<string, string>} */
+    const asked = new Map();
+    if (isShareable(item) && !isKeptOtherwise(item)) {
+      peers.forEach(function (peer, profile) {
+        if (declined.has([profile, item.classid, item.quality].join(":"))) return;
+        const line = getWantedLine(item, peer);
+        line && asked.set(profile, line);
+      });
+    }
+    if (!asked.size) {
+      groundMatches.set(item.gid, null);
+      return;
+    }
+
+    const snapshot = require("../Modules/MockItem").snapshot(item);
+    // some of the receiver's checks only rate items in the inventory or stash
+    snapshot.props.mode = sdk.items.mode.inStorage;
+    snapshot.props.location = sdk.storage.Inventory;
+    const id = offerId += 1;
+    groundOffers.set(item.gid, {
+      id: id, find: toFind(item), asked: asked, answers: new Map(), tick: getTickCount(),
+      area: me.area, x: item.x, y: item.y, open: true, taker: null, tried: false,
+    });
+    asked.forEach(function (line, profile) {
+      send(profile, { type: "offer", id: id, item: snapshot });
+    });
+  };
+
+  /**
+   * Decide about the items on the ground whose answers are there, forget those we left behind
+   */
+  const settleGroundOffers = function () {
+    groundOffers.forEach(function (offer) {
+      if (offer.open) {
+        const replies = Array.from(offer.answers.values());
+        const elapsed = getTickCount() - offer.tick;
+        if (replies.length < offer.asked.size && elapsed < GROUND_ANSWER_TIMEOUT
+          && !(elapsed > ANSWER_TIMEOUT && replies.some(answer => answer.value !== "no"))) {
+          return;
+        }
+        offer.open = false;
+        offer.taker = judgeAnswers(offer.find, Array.from(offer.asked.keys()), function (profile) {
+          return offer.answers.get(profile);
+        })[0] || null;
+      }
+      // a town visit leads back to it
+      if (offer.taker && me.area !== offer.area && !me.inTown) {
+        log("Left " + offer.find.name + " behind, " + offer.taker.from + " wanted it");
+        offer.taker = null;
+      }
+    });
   };
 
   /**
@@ -1388,11 +1507,17 @@ const SharingIsCaring = (function () {
       }
 
       break;
-    case "answer":
-      message.order = answers.size;
-      answers.set(message.id + ":" + message.from, message);
+    case "answer": {
+      const groundOffer = Array.from(groundOffers.values()).find(offer => offer.id === message.id);
+      if (groundOffer) {
+        groundOffer.answers.set(message.from, message);
+      } else {
+        message.order = answers.size;
+        answers.set(message.id + ":" + message.from, message);
+      }
 
       break;
+    }
     case "visit":
       answerVisit(message);
 
@@ -1614,6 +1739,7 @@ const SharingIsCaring = (function () {
       busy = true;
 
       try {
+        settleGroundOffers();
         loadPeers();
         releaseRunes();
         offerItems(false);
@@ -1693,6 +1819,20 @@ const SharingIsCaring = (function () {
         return { result: item.identified ? Pickit.Result.WANTED : Pickit.Result.UNID, line: FOR_OTHERS + "not offered yet" };
       }
 
+      if (config.mode === "on" && isPlain(item)) {
+        // sold for gold anyway, so it is offered in town
+        if (own.result === Pickit.Result.TRASH) return own;
+        const offer = groundOffers.get(item.gid);
+        if (!offer) {
+          askFromGround(item);
+          return own;
+        }
+        settleGroundOffers();
+        return offer.taker && canReserve(false, true) && Storage.Inventory.CanFit(item)
+          ? { result: Pickit.Result.WANTED, line: FOR_OTHERS + "for " + offer.taker.from }
+          : own;
+      }
+
       if (!groundMatches.has(item.gid)) {
         groundMatches.set(item.gid, findGroundMatch(item));
       }
@@ -1714,10 +1854,61 @@ const SharingIsCaring = (function () {
     },
 
     /**
+     * Start of Pickit.pickItems: go back for items that somebody wanted after we had moved on
+     */
+    collect: function () {
+      if (!groundOffers.size || collecting || me.inTown) return;
+      collecting = true;
+
+      try {
+        settleGroundOffers();
+        const [x, y] = [me.x, me.y];
+        let moved = false;
+        groundOffers.forEach(function (offer, gid) {
+          if (!offer.taker || offer.tried || me.inDanger() || me.checkForMobs({ range: 10 })) return;
+          const item = findOnGround(gid);
+          // the pickit reaches it from here
+          if (item && item.distance <= Config.PickRange
+            && (Pather.useTeleport() || !checkCollision(me, item, sdk.collision.BlockWall))) {
+            return;
+          }
+          offer.tried = true;
+          moved = true;
+          Pather.moveTo(offer.x, offer.y) && Pickit.pickItems(5);
+          if (offer.taker) {
+            log("Went back for " + offer.find.name + " but didn't get it, " + offer.taker.from + " wanted it");
+            offer.taker = null;
+          }
+        });
+        moved && !me.inTown && Pather.moveTo(x, y);
+      } catch (e) {
+        logError("Going back for an item failed", e);
+      } finally {
+        collecting = false;
+      }
+    },
+
+    /**
      * An item was picked up, called by Pickit.pickItem
      * @param {number} gid
      */
     onPicked: function (gid) {
+      const offer = groundOffers.get(gid);
+      if (offer) {
+        const taker = offer.taker;
+        const found = me.getItem(-1, -1, gid);
+        groundOffers.delete(gid);
+        offer.taker = null;
+        if (!taker || !found || !peers.has(taker.from)) return;
+        // our own need comes first, some of our checks only work now that we have it
+        if (isKeptOtherwise(found) || (isSocketedBase(found) && isOwnBase(found))) return;
+        offered.add(gid);
+        log("Picked up " + offer.find.name + " for " + taker.from + ", line: " + offer.asked.get(taker.from));
+        reserve(found, taker);
+        publish();
+        return;
+      }
+
       const match = groundMatches.get(gid);
       if (!isSharing() || !match) return;
       const item = me.getItem(-1, -1, gid);

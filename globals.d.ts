@@ -866,6 +866,32 @@ declare global {
     gids?: number[];
   }
 
+  /** What stays known about an item we asked the others about */
+  interface SharingFind {
+    name: string;
+    classid: number;
+    quality: number;
+    isBase: boolean;
+  }
+
+  /** An item on the ground that the others were asked about before picking it up */
+  interface SharingGroundOffer {
+    id: number;
+    find: SharingFind;
+    /** profile -> its pickit line that matches */
+    asked: Map<string, string>;
+    answers: Map<string, SharingMessage>;
+    tick: number;
+    area: number;
+    x: number;
+    y: number;
+    /** still waiting for answers */
+    open: boolean;
+    taker: SharingMessage | null;
+    /** did we already go back for it? */
+    tried: boolean;
+  }
+
   // Value shape of the global `SharingIsCaring` const in SharingIsCaring.js (bound there via JSDoc @type).
   interface SharingIsCaring {
     outOfGameCheck(): boolean;
@@ -879,6 +905,7 @@ declare global {
     checkItem(
       item: ItemUnit, own: { result: PickitResult; line: string }
     ): { result: PickitResult; line: string };
+    collect(): void;
     onPicked(gid: number): void;
     selfTest(): boolean;
   }

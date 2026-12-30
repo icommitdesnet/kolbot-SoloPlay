@@ -854,6 +854,7 @@ Pickit.canMakeRoom = function () {
  */
 Pickit.pickItems = function (range = Config.PickRange, once = false) {
   if (me.dead || range < 0 || !Pickit.enabled) return false;
+  range >= Config.PickRange && SharingIsCaring.collect();
   
   let needMule = false;
   const canUseMule = AutoMule.getInfo() && AutoMule.getInfo().hasOwnProperty("muleInfo");
