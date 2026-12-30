@@ -127,7 +127,7 @@ Ein Barbar (Level 45) findet einen seltenen Orb. Bei der Sorc (Level 48) steht e
 | `Left … behind, … wanted it` / `Went back for … but didn't get it, …` | das Ja für ein Item am Boden kam zu spät, oder es ließ sich nicht aufheben |
 | `Keeping … for …` | ein anderer will es, also reserviert; steht auch in der Konsole des Managers, mit Bild des Items |
 | `… waits at the stash, going to town` | der Gastgeber unterbricht seinen Run für den Gast |
-| `Got … from …` | übergeben; das schreibt nur der Empfänger, auch in die Konsole des Managers |
+| `Got … from <Charname>` | übergeben; das schreibt nur der Empfänger, auch in die Konsole des Managers |
 | `Between two games, profiles to visit: …` | zwischen zwei Spielen: Bots, die etwas für ihn haben oder für die er etwas hat |
 | `Asked … for a visit: no invitation` | keine Einladung innerhalb von 5 Sekunden |
 | `… asks to visit us: …` | beim Gastgeber: eingeladen oder abgelehnt, mit Grund |

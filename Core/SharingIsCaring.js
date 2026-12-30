@@ -1429,7 +1429,7 @@ const SharingIsCaring = (function () {
       const received = session.drop.gids.filter(pickUp);
       send(partner, { type: "picked", gids: received });
       received.forEach(function (gid) {
-        announce("Got " + me.getItem(-1, -1, gid).prettyPrint.trim() + " from " + partner);
+        announce("Got " + me.getItem(-1, -1, gid).prettyPrint.trim() + " from " + char);
       });
     }
 
