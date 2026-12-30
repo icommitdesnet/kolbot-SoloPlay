@@ -216,7 +216,7 @@ If they miss each other, the item stays reserved and they try again between late
 
 ### Log
 
-`logs/SharingLog.txt` shows what every profile does, with times in UTC. The most useful entries:
+`logs/SharingLog.txt` shows what every profile does, with times in UTC. It names the profiles. The same messages in the manager's console name the character and the game instead. The most useful entries:
 
 | Entry | Meaning |
 |---|---|
@@ -226,10 +226,10 @@ If they miss each other, the item stays reserved and they try again between late
 | `Keeping ... for ...` / `No longer keeping ...` | another profile wants it, so it is reserved (also shown in the manager's console, with the item's picture) / reservation ended |
 | `Left ... behind, ... wanted it` / `Went back for ... but didn't get it, ...` | the yes for an item on the ground came too late, or it couldn't be picked up |
 | `Between two games, profiles to visit: ...` | who has something for us, or gets something from us |
-| `Visiting ... in ...` | joining as a guest |
+| `Visiting ... in ...` | joining as a guest, also shown in the manager's console |
 | `Joined ..., to give: ..., to get: ...` | the guest is in the game: the items to hand over and to receive, also shown in the manager's console |
 | `... waits at the stash, going to town` | the host interrupts its run for its guest |
-| `Got ... from <character>` | handed over, written by the receiver, also shown in the manager's console |
+| `Got ... from ...` | handed over, written by the receiver, also shown in the manager's console |
 | `Visit to ... aborted: ...` | written by the guest with the reason, e.g. `didn't come to the stash`, also shown in the manager's console |
 | `Couldn't publish ...` | our file wasn't updated, with the error behind it. The next town visit tries again |
 | `... failed: ...` | an error in another step, with the place in the code. Each error is logged once per game |

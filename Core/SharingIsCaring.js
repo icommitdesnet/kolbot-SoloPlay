@@ -186,12 +186,13 @@ const SharingIsCaring = (function () {
   };
 
   /**
-   * Write it to the log and to the manager's console
+   * Write it to the log and to the manager's console. The log goes by profiles, the console by characters and games.
    * @param {string} text
+   * @param {string} [consoleText] - if it differs
    */
-  const announce = function (text) {
+  const announce = function (text, consoleText) {
     log(text);
-    D2Bot.printToConsole("Sharing is Caring: " + text, sdk.colors.D2Bot.DarkGold);
+    D2Bot.printToConsole("Sharing is Caring: " + (consoleText || text), sdk.colors.D2Bot.DarkGold);
   };
 
   /**
@@ -1039,11 +1040,11 @@ const SharingIsCaring = (function () {
    */
   const reserve = function (item, answer) {
     const peer = peers.get(answer.from);
-    const text = item.prettyPrint.trim() + " for " + answer.from + " (" + answer.value
-      + (answer.gain ? ", " + formatGain(answer.gain) : "") + ")";
+    const name = item.prettyPrint.trim();
+    const reason = " (" + answer.value + (answer.gain ? ", " + formatGain(answer.gain) : "") + ")";
 
     if (config.mode !== "on") {
-      log("Would share " + text, "share" + item.gid);
+      log("Would share " + name + " for " + answer.from + reason, "share" + item.gid);
       return;
     }
 
@@ -1055,8 +1056,8 @@ const SharingIsCaring = (function () {
     describe(entry, item);
     reservations.push(entry);
     reserved.set(item.gid, entry);
-    log("Keeping " + text);
-    announceItem("Keeping " + text, item);
+    log("Keeping " + name + " for " + answer.from + reason);
+    announceItem("Keeping " + name + " for " + peer.data.char + reason, item);
     Item.logger("Kept", item);
   };
 
@@ -1429,7 +1430,8 @@ const SharingIsCaring = (function () {
       const received = session.drop.gids.filter(pickUp);
       send(partner, { type: "picked", gids: received });
       received.forEach(function (gid) {
-        announce("Got " + me.getItem(-1, -1, gid).prettyPrint.trim() + " from " + char);
+        const got = "Got " + me.getItem(-1, -1, gid).prettyPrint.trim() + " from ";
+        announce(got + partner, got + char + " in " + me.gamename);
       });
     }
 
@@ -1454,15 +1456,17 @@ const SharingIsCaring = (function () {
   /**
    * As a guest: show what the handover is about
    * @param {string} partner
+   * @param {string} place - character and game for the console
    */
-  const announceVisit = function (partner) {
+  const announceVisit = function (partner, place) {
     const peer = peers.get(partner);
     const give = reservations.filter(entry => String.isEqual(entry.to, partner));
     const get = peer ? peer.data.reservations.filter(function (entry) {
       return String.isEqual(entry.to, me.profile) && entry.toChar === me.name;
     }) : [];
-    announce("Joined " + partner + ", to give: " + (give.map(getName).join(", ") || "nothing")
-      + ", to get: " + (get.map(getName).join(", ") || "nothing"));
+    const items = ", to give: " + (give.map(getName).join(", ") || "nothing")
+      + ", to get: " + (get.map(getName).join(", ") || "nothing");
+    announce("Joined " + partner + items, "Joined " + place + items);
   };
 
   /**
@@ -1663,10 +1667,10 @@ const SharingIsCaring = (function () {
             continue;
           }
 
-          log("Visiting " + partner + " in " + invitation.game);
-          D2Bot.printToConsole("Sharing is Caring: joining " + partner, sdk.colors.D2Bot.DarkGold);
           const host = readFile(filePath(partner));
-          D2Bot.updateStatus("Sharing is Caring: joining " + (host ? host.char + " in " : "") + invitation.game);
+          const place = (host ? host.char : partner) + " in " + invitation.game;
+          announce("Visiting " + partner + " in " + invitation.game, "visiting " + place);
+          D2Bot.updateStatus("Sharing is Caring: joining " + place);
           mine.visit = { partner: partner, game: invitation.game, time: Date.now() };
           FileAction.write(filePath(me.profile), JSON.stringify(mine));
           Starter.LocationEvents.openJoinGameWindow();
@@ -1681,7 +1685,8 @@ const SharingIsCaring = (function () {
           }
 
           if (!waitOutOfGame(() => me.ingame && me.gameReady, Time.seconds(15)) && !me.ingame) {
-            announce("Visit to " + partner + " aborted: failed to join " + invitation.game);
+            announce("Visit to " + partner + " aborted: failed to join " + invitation.game,
+              "Visit to " + place + " aborted: failed to join");
           }
           while (me.ingame) {
             delay(1000);
@@ -1710,6 +1715,8 @@ const SharingIsCaring = (function () {
       if (!visit || !String.isEqual(visit.game, me.gamename)) return false;
       if (Date.now() - visit.time > Time.minutes(10)) return false;
 
+      let place = visit.partner + " in " + me.gamename;
+
       try {
         me.maxgametime = 0;
         session = { partner: visit.partner, here: false, drop: null, picked: null };
@@ -1717,16 +1724,17 @@ const SharingIsCaring = (function () {
         loadPeers();
         restoreReservations(mine);
         guestWants = (mine.wants || []).slice();
-        announceVisit(visit.partner);
         const peer = peers.get(visit.partner);
         const char = peer ? peer.data.char : "";
+        char && (place = char + " in " + me.gamename);
+        announceVisit(visit.partner, place);
         let shown = -1;
         /** @param {number} rest */
         const showStatus = function (rest) {
           const seconds = Math.ceil(rest / 1000);
           if (seconds === shown) return;
           shown = seconds;
-          D2Bot.updateStatus("Sharing is Caring: visiting " + char + " in " + me.gamename + " (" + seconds + "s)");
+          D2Bot.updateStatus("Sharing is Caring: visiting " + place + " (" + seconds + "s)");
         };
         let problem = "";
 
@@ -1738,10 +1746,11 @@ const SharingIsCaring = (function () {
             ? exchange(char, GUEST_TIMEOUT, showStatus)
             : "we didn't get to the stash";
         }
-        problem && announce("Visit to " + visit.partner + " aborted: " + problem);
+        problem && announce("Visit to " + visit.partner + " aborted: " + problem,
+          "Visit to " + place + " aborted: " + problem);
       } catch (e) {
         logError("Visit failed", e);
-        announce("Visit to " + visit.partner + " aborted: " + e);
+        announce("Visit to " + visit.partner + " aborted: " + e, "Visit to " + place + " aborted: " + e);
       } finally {
         removeEventListener("copydata", onCopyData);
         // the next normal game publishes the rest again

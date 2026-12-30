@@ -114,7 +114,7 @@ Ein Barbar (Level 45) findet einen seltenen Orb. Bei der Sorc (Level 48) steht e
 
 ## Nachschauen und einstellen
 
-`logs/SharingLog.txt` zeigt, was passiert:
+`logs/SharingLog.txt` zeigt, was passiert, und nennt dabei die Profile. Dieselben Meldungen in der Konsole des Managers nennen stattdessen den Char und das Spiel:
 
 | Eintrag | Bedeutung |
 |---|---|
@@ -127,11 +127,11 @@ Ein Barbar (Level 45) findet einen seltenen Orb. Bei der Sorc (Level 48) steht e
 | `Left … behind, … wanted it` / `Went back for … but didn't get it, …` | das Ja für ein Item am Boden kam zu spät, oder es ließ sich nicht aufheben |
 | `Keeping … for …` | ein anderer will es, also reserviert; steht auch in der Konsole des Managers, mit Bild des Items |
 | `… waits at the stash, going to town` | der Gastgeber unterbricht seinen Run für den Gast |
-| `Got … from <Charname>` | übergeben; das schreibt nur der Empfänger, auch in die Konsole des Managers |
+| `Got … from …` | übergeben; das schreibt nur der Empfänger, auch in die Konsole des Managers |
 | `Between two games, profiles to visit: …` | zwischen zwei Spielen: Bots, die etwas für ihn haben oder für die er etwas hat |
 | `Asked … for a visit: no invitation` | keine Einladung innerhalb von 5 Sekunden |
 | `… asks to visit us: …` | beim Gastgeber: eingeladen oder abgelehnt, mit Grund |
-| `Visiting … in …` | tritt dem Spiel bei |
+| `Visiting … in …` | tritt dem Spiel bei; steht auch in der Konsole des Managers |
 | `Joined …, to give: …, to get: …` | der Gast ist im Spiel: was er übergibt und was er bekommt; steht auch in der Konsole des Managers |
 | `Visit to … aborted: …` | der Gast bricht ab, mit Grund, z. B. `didn't come to the stash`; steht auch in der Konsole des Managers |
 | `No longer keeping …` | Reservierung verfallen, bei Runen mit Grund: selbst gebraucht (`we need it ourselves`) oder nicht mehr gewünscht (`it isn't on its wish list anymore`) |
