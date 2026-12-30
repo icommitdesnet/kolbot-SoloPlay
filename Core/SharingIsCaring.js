@@ -348,11 +348,22 @@ const SharingIsCaring = (function () {
   };
 
   /**
-   * @param {ItemUnit} item
-   * @returns {boolean} an empty base that already has its sockets
+   * @param {number} type
+   * @returns {boolean} Can only one class wear it? Scepters, staves and wands aren't bound to one.
    */
-  const isSocketedBase = function (item) {
-    return !!item.isBaseType && item.sockets > 0 && !item.getItemsEx().length;
+  const isClassType = function (type) {
+    return getBaseStat("itemtypes", type, "class") !== 255;
+  };
+
+  /**
+   * @param {ItemUnit} item
+   * @returns {boolean} an empty base for a runeword, they take at least two runes. Class items may still need their
+   * sockets, because good ones are rare.
+   */
+  const isEmptyBase = function (item) {
+    if (!item.isBaseType || item.getItemsEx().length) return false;
+    return item.sockets > 1 || (item.sockets === 0 && isClassType(item.itemType)
+      && getBaseStat("items", item.classid, "gemsockets") > 1);
   };
 
   /**
@@ -505,7 +516,7 @@ const SharingIsCaring = (function () {
     const upgrades = config.upgrades;
     if (me.classic || !Config.MakeRunewords || !upgrades.enabled || me.charlvl < upgrades.minLevel) return [];
     const stored = me.getItemsEx().filter(function (item) {
-      return item.isInStorage && !reserved.has(item.gid) && isSocketedBase(item);
+      return item.isInStorage && !reserved.has(item.gid) && isEmptyBase(item);
     });
     const entries = Config.Runewords.filter(function (entry) {
       return !isNaN(entry[1]) && entry[0].reqLvl <= me.charlvl && !entry[0].ladderRestricted();
@@ -536,8 +547,8 @@ const SharingIsCaring = (function () {
    * @returns {boolean}
    */
   const matchesBase = function (item, bases) {
-    return isSocketedBase(item) && bases.some(function (base) {
-      return base.classid === item.classid && base.sockets === item.sockets
+    return isEmptyBase(item) && bases.some(function (base) {
+      return base.classid === item.classid && (base.sockets === item.sockets || item.sockets === 0)
         && (!base.eth || (base.eth === Roll.Eth) === !!item.ethereal);
     });
   };
@@ -585,21 +596,27 @@ const SharingIsCaring = (function () {
   const getBaseLines = function () {
     const bases = getWantedBases();
     if (!bases.length) return [];
-    return NTIP.NoTier.strArray
-      .filter(function (info, index) {
-        const line = info.string.toLowerCase().replace(/\s+/g, "");
-        const sockets = (line.match(/\[sockets\]==\d+/g) || []).map(match => Number(match.split("==")[1]));
-        if (!sockets.some(count => count > 0)) return false;
-        const words = line.split("#")[0].match(/\w+/g) || [];
-        return bases.some(function (base) {
-          const type = getBaseStat("items", base.classid, "type");
-          return sockets.includes(base.sockets) && words.some(function (word) {
+    /** @type {string[]} */
+    const lines = [];
+    NTIP.NoTier.strArray.forEach(function (info, index) {
+      const line = info.string.toLowerCase().replace(/\s+/g, "");
+      const sockets = (line.match(/\[sockets\]==\d+/g) || []).map(match => Number(match.split("==")[1]));
+      if (!sockets.length) return;
+      const words = line.split("#")[0].match(/\w+/g) || [];
+      const matches = bases.filter(function (base) {
+        const type = getBaseStat("items", base.classid, "type");
+        return (sockets.includes(base.sockets) || (sockets.includes(0) && isClassType(type)))
+          && words.some(function (word) {
             return (NTIPAliasClassID.hasOwnProperty(word) && NTIPAliasClassID[word] === base.classid)
               || (NTIPAliasType.hasOwnProperty(word) && NTIPAliasType[word] === type);
           });
-        }) && isQuantityOpen(NTIP.NoTier.list[index]);
-      })
-      .map(info => info.string);
+      });
+      if (!matches.length || !isQuantityOpen(NTIP.NoTier.list[index])) return;
+      const forClass = matches.some(base => isClassType(getBaseStat("items", base.classid, "type")));
+      // some lines take both, but without sockets we only want class items
+      lines.push(forClass ? info.string : info.string.replace(/\[sockets\]\s*==\s*0\s*\|\|\s*/gi, ""));
+    });
+    return lines;
   };
 
   /** @returns {string[]} The pickit lines for everything we would wear for now */
@@ -914,14 +931,6 @@ const SharingIsCaring = (function () {
   // ########################## //
 
   /**
-   * @param {ItemUnit} item
-   * @returns {number} the only class that can wear it, 255 = every class. Scepters, staves and wands aren't bound.
-   */
-  const getItemClass = function (item) {
-    return getBaseStat("itemtypes", item.itemType, "class");
-  };
-
-  /**
    * Is the item on the wish list of another profile?
    * @param {ItemUnit} item
    * @param {SharingPeer} peer
@@ -944,7 +953,7 @@ const SharingIsCaring = (function () {
    * @returns {boolean}
    */
   const isMagicClassItem = function (item) {
-    return item.quality === sdk.items.quality.Magic && !item.isCharm && getItemClass(item) !== 255;
+    return item.quality === sdk.items.quality.Magic && !item.isCharm && isClassType(item.itemType);
   };
 
   /**
@@ -1004,7 +1013,7 @@ const SharingIsCaring = (function () {
       if (reserved.has(item.gid)) return false;
       if (item.isInInventory && Storage.Inventory.IsLocked(item, Config.Inventory)) return false;
       if (isKeptOtherwise(item)) return false;
-      if (isSocketedBase(item)) return !isOwnBase(item);
+      if (isEmptyBase(item)) return !isOwnBase(item);
       return [Pickit.Result.UNWANTED, Pickit.Result.TRASH, Pickit.Result.WANTED]
         .includes(Pickit.checkItemOwn(item).result);
     });
@@ -1057,7 +1066,7 @@ const SharingIsCaring = (function () {
    */
   const toFind = function (item) {
     return {
-      name: item.prettyPrint.trim(), classid: item.classid, quality: item.quality, isBase: isSocketedBase(item),
+      name: item.prettyPrint.trim(), classid: item.classid, quality: item.quality, isBase: isEmptyBase(item),
     };
   };
 
@@ -1079,7 +1088,7 @@ const SharingIsCaring = (function () {
       results.push(profile + " " + (answer ? answer.value : "no answer") + detail);
       if (!answer) return;
       if (answer.value === "no") {
-        // bases differ by their sockets, so the next one may fit
+        // bases differ by their sockets and stats, so the next one may fit
         !find.isBase && declined.add([profile, find.classid, find.quality].join(":"));
         return;
       }
@@ -1953,7 +1962,7 @@ const SharingIsCaring = (function () {
         offer.taker = null;
         if (!taker || !found || !peers.has(taker.from)) return;
         // our own need comes first, some of our checks only work now that we have it
-        if (isKeptOtherwise(found) || (isSocketedBase(found) && isOwnBase(found))) return;
+        if (isKeptOtherwise(found) || (isEmptyBase(found) && isOwnBase(found))) return;
         offered.add(gid);
         log("Picked up " + offer.find.name + " for " + taker.from + ", line: " + offer.asked.get(taker.from));
         reserve(found, taker);

@@ -158,7 +158,7 @@ It needs a realm; single player characters can't join each other. The profiles m
 Finished runewords are shared like any other item. Runes and bases follow their own rules:
 
 - **Runes:** any rune the receiver still misses for a runeword its build makes, at any level. Runes for cube recipes or for socketing other items are not shared. The finder first keeps what its own runewords and recipes need. If several profiles need the rune, it goes to one that has reached the difficulty of the finder's game, and among those to the first that answers.
-- **Bases:** normal and superior items with the right number of sockets for a runeword the receiver wants to make and has no base for yet. The receiver must be level 40 or higher.
+- **Bases:** normal and superior items with the right number of sockets (at least two) for a runeword the receiver wants to make and has no base for yet. Items that only one class can wear, e.g. paladin shields, also count without sockets if the receiver's pickit wants them that way. It sockets them itself. The receiver must be level 40 or higher.
 
 Magic items that only one class can wear, e.g. paladin shields or orbs, are not shared. Scepters, staves and wands are. Gems, jewels and low quality items (cracked, crude, damaged) are not shared either. The limits can be changed in the config.
 
@@ -166,7 +166,7 @@ Magic items that only one class can wear, e.g. paladin shields or orbs, are not 
 
 **1. Wish list.** Every profile writes the pickit lines of what it is looking for to `logs/Sharing.<profile>.json`: open final build items, missing runes, wanted bases and leveling gear. Lines from `.nip` files are not included. Values such as `me.charlvl` are already filled in, and leveling lines also carry the level, strength and dexterity the profile has. The others read the lists when a game starts and on every town visit.
 
-**2. Picking up.** The finder picks up what matches a line of another profile. Its own needs always come first. Only runes are worth an extra trip to town to make room. After a "no", it doesn't pick up the same base item in the same quality for that profile again in this game. Socketed bases are exempt from this, because the next one may have the right sockets.
+**2. Picking up.** The finder picks up what matches a line of another profile. Its own needs always come first. Only runes are worth an extra trip to town to make room. After a "no", it doesn't pick up the same base item in the same quality for that profile again in this game. Bases are exempt from this, because the next one may have the right sockets or better stats.
 
 Normal and superior items have nothing to identify, so the finder asks while they are still on the ground, and picks them up only after a yes. It doesn't wait for the answers but plays on, they can take up to a minute. If it has moved on by then, it goes back as soon as no monsters are near, as long as it is still in the same area. Otherwise the item stays behind. Normal items that are picked up to sell anyway are asked about in town like everything else.
 

@@ -27,7 +27,7 @@ Fertige Runenwörter zählen wie jedes andere Item. Für Runen und Basen gibt es
 |---|---|---|
 | Bedingung | dem Empfänger fehlt die Rune für ein Runenwort, das sein Build gerade herstellen will | richtige Sockelzahl für so ein Runenwort, und er hat noch keine Base dafür |
 | Level des Empfängers | egal | ab 40 |
-| Welche | jede, egal wie hoch oder niedrig | normal und überlegen, bereits gesockelt und leer, mit den Werten aus der Pickit-Zeile (z. B. Paladinschild mit Resistenzen) |
+| Welche | jede, egal wie hoch oder niedrig | normal und superior, leer, mit mindestens 2 Sockeln und den Werten aus der Pickit-Zeile (z. B. Paladinschild mit Resistenzen). Klassen-Items auch ohne Sockel, wenn das Pickit des Empfängers sie so sucht; er sockelt sie selbst |
 
 Runen für Würfelrezepte oder zum Sockeln anderer Items zählen nicht als Bedarf des Empfängers.
 
@@ -49,7 +49,7 @@ Jeder Bot schreibt nach `logs/Sharing.<Profil>.json`, was er sucht, und zwar als
 |---|---|
 | Final-Build, solange er kein passendes Item hat | jedem |
 | Runen, die ihm für Runenwörter fehlen | jedem |
-| gesockelte Basen für Runenwörter, für die er noch keine hat | 40 |
+| Basen für Runenwörter, für die er noch keine hat (ab 2 Sockel, Klassen-Items auch ohne) | 40 |
 | alle Ausrüstung, die er beim Leveln tragen würde | 40 |
 
 In der Datei steht nur, was er sucht, nicht wofür. Wie ein Item behandelt wird, entscheidet der Finder am Item selbst.
@@ -64,7 +64,7 @@ Der Finder hebt auf, was auf eine Zeile eines anderen passt, auch unidentifizier
 
 - **Nur für Runen** geht er extra in die Stadt, um Platz zu schaffen. Alles andere nimmt er nur mit, wenn es ins Inventar passt.
 - **Höchstens 3 Items und 5 Runen** für andere gleichzeitig, reservierte und noch nicht angebotene zusammen.
-- **Nach einem Nein** hebt er dieselbe Sorte (gleiches Grund-Item, gleiche Qualität) in diesem Spiel für diesen Bot nicht mehr auf. Das gilt nicht für gesockelte Basen, weil die nächste eine andere Sockelzahl haben kann.
+- **Nach einem Nein** hebt er dieselbe Sorte (gleiches Grund-Item, gleiche Qualität) in diesem Spiel für diesen Bot nicht mehr auf. Das gilt nicht für Basen, weil die nächste eine andere Sockelzahl oder bessere Werte haben kann.
 
 **Weiße Items (normal und superior)** muss niemand identifizieren. Deshalb fragt der Finder schon, wenn sie noch am Boden liegen, und hebt sie erst nach einem Ja auf. Er wartet nicht auf die Antworten, sondern spielt weiter, sie dürfen bis zu einer Minute dauern. Ist er dann schon weitergelaufen, geht er zurück, sobald keine Monster in der Nähe sind und solange er noch in derselben Area ist. Sonst bleibt das Item liegen. Weiße Items, die er ohnehin zum Verkaufen aufhebt, bietet er wie alles andere in der Stadt an.
 
