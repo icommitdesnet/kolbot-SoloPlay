@@ -131,7 +131,7 @@
       // Temporary Helm - Andy's
       "[name] == demonhead && [quality] == unique && [flag] != ethereal # [strength] >= 25 && [enhanceddefense] >= 100 # [merctier] == 40000 + mercscore(item)",
       // Final Weapon - Infinity
-      "[type] == polearm && [flag] == runeword # [convictionaura] >= 13 # [merctier] == 100000 + mercscore(item)",
+      "[type] == polearm && [flag] == runeword # [convictionaura] >= 12 # [merctier] == 100000 + mercscore(item)",
       // Temporary Weapon - Reaper's Toll
       "[name] == thresher && [quality] == unique # [enhanceddamage] >= 190 && [lifeleech] >= 11 # [merctier] == 50000 + mercscore(item)",
     ];
