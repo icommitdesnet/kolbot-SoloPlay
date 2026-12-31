@@ -533,11 +533,14 @@ const SharingIsCaring = (function () {
     return entries
       .filter(entry => !done.includes(entry[0]))
       .map(function (entry) {
-        return { classid: Number(entry[1]), sockets: entry[0].sockets, eth: entry[2] || 0 };
+        return {
+          classid: Number(entry[1]), sockets: entry[0].sockets, eth: entry[2] || 0, runeword: entry[0].name,
+        };
       })
       .filter(function (base, index, list) {
         return list.findIndex(function (el) {
-          return el.classid === base.classid && el.sockets === base.sockets && el.eth === base.eth;
+          return el.classid === base.classid && el.sockets === base.sockets && el.eth === base.eth
+            && el.runeword === base.runeword;
         }) === index;
       });
   };
@@ -545,10 +548,11 @@ const SharingIsCaring = (function () {
   /**
    * @param {ItemUnit} item
    * @param {SharingBase[]} bases
-   * @returns {boolean}
+   * @returns {SharingBase[]} the wanted bases this item can be
    */
-  const matchesBase = function (item, bases) {
-    return isEmptyBase(item) && bases.some(function (base) {
+  const getMatchingBases = function (item, bases) {
+    if (!isEmptyBase(item)) return [];
+    return bases.filter(function (base) {
       return base.classid === item.classid && (base.sockets === item.sockets || item.sockets === 0)
         && (!base.eth || (base.eth === Roll.Eth) === !!item.ethereal);
     });
@@ -562,6 +566,23 @@ const SharingIsCaring = (function () {
   const isBetterBase = function (item) {
     const { betterBaseThanWearing, betterThanStashed } = require("../Modules/ItemUtils");
     return betterThanStashed(item, false) || betterBaseThanWearing(item, false);
+  };
+
+  /**
+   * Is it worth taking this base from another profile? If we already wear what we would make in it, only a better base
+   * than the worn one is. That there is none in our stash is no reason to take a worse one.
+   * @param {ItemUnit} item
+   * @param {SharingBase[]} matches - from getMatchingBases
+   * @returns {boolean}
+   */
+  const isUsefulBase = function (item, matches) {
+    if (!matches.length) return false;
+    const wornNames = Item.getBodyLoc(item).map(loc => me.equipped.get(loc).prefixnum);
+    const wearsAll = matches.every(function (base) {
+      return wornNames.includes(sdk.locale.items[base.runeword]);
+    });
+    if (!wearsAll) return isBetterBase(item);
+    return require("../Modules/ItemUtils").betterBaseThanWearing(item, false);
   };
 
   /**
@@ -729,9 +750,10 @@ const SharingIsCaring = (function () {
     }
 
     // our own pickit has to want the base too, otherwise we would sell it again
-    if (matchesBase(item, getWantedBases())
+    const matches = getMatchingBases(item, getWantedBases());
+    if (matches.length
       && NTIP.CheckItem(item, NTIP.NoTier) === Pickit.Result.WANTED
-      && isBetterBase(item)
+      && isUsefulBase(item, matches)
       && !isPromised("base" + item.itemType)) {
       result.slot = "base" + item.itemType;
       result.value = "upgrade";

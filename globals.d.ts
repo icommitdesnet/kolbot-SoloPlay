@@ -822,6 +822,8 @@ declare global {
     classid: number;
     sockets: number;
     eth: number;
+    /** name of the runeword */
+    runeword: string;
   }
 
   /** logs/Sharing.<profile>.json, written only by the profile itself */
