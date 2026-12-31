@@ -145,17 +145,16 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
       if (monsters.length > 7) {
         return monsters.sort(function (a, b) { return a.distance - b.distance; });
       }
+      // shamans are a mess early game, take them before a fallen if we have a direct line of sight
+      var isShamanFirst = function (a, b) {
+        return shamans.includes(a.classid) && fallens.includes(b.classid) && !checkCollision(me, a, 0x7);
+      };
       return monsters.sort(function (a, b) {
-        // shamans are a mess early game
-        var isShamanA = shamans.includes(a.classid);
-        var isFallenB = fallens.includes(b.classid);
-        if (isShamanA && isFallenB && !checkCollision(me, a, 0x7) /*line of sight*/) {
-          // return shaman first, if we have a direct line of sight
-          return -1;
-        }
-        if (typeof a["beendead"] !== "undefined" && typeof b["beendead"] === "undefined" && a["beendead"] && !b["beendead"]) {
-          return 1; // those that been dead before (aka fallens) will be moved up from the list, so we are more likely to pwn shamans on a safe moment
-        }
+        if (isShamanFirst(a, b)) return -1;
+        if (isShamanFirst(b, a)) return 1;
+        // those that been dead before (aka fallens) will be moved up from the list, so we are more likely to pwn shamans on a safe moment
+        if (a["beendead"] && typeof b["beendead"] === "undefined") return 1;
+        if (b["beendead"] && typeof a["beendead"] === "undefined") return -1;
         return clearDistance(me.x, me.y, a.x, a.y) - (clearDistance(me.x, me.y, b.x, b.y));
       });
     };

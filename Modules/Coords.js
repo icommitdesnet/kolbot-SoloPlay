@@ -229,7 +229,9 @@
     if (collision === void 0) { collision = Collision.BLOCK_MISSILE; }
     let spots = getSpotsFor(collision, thickness, unit)
       .sort(function (a, b) {
-        if (CollMap.checkColl(a, me, BlockBits.BlockWall, 7)) return 1;
+        const aBlocked = !!CollMap.checkColl(a, me, BlockBits.BlockWall, 7);
+        const bBlocked = !!CollMap.checkColl(b, me, BlockBits.BlockWall, 7);
+        if (aBlocked !== bBlocked) return aBlocked ? 1 : -1;
         return getDistance(me, a) - getDistance(me, b);
       });
     return spots.find(function (a) {
