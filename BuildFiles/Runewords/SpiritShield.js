@@ -1,12 +1,18 @@
 (function () {
-  // Druids wear a second Spirit on swap only once they have Call to Arms. Until then the one they wear is enough,
-  // more of them would just use up runes. Wind keeps trying until it has its final shield (35 fcr).
-  if (me.druid) {
+  // Druids and paladins wear a second Spirit on swap only once they have Call to Arms. Until then a good shield is
+  // enough, more Spirits would just use up runes. Wind and Hammerdin go on until they have their final Spirit.
+  if ((me.druid || me.paladin) && !me.checkItem({ name: sdk.locale.items.CalltoArms }).have) {
+    const weapon = me.equipped.get(sdk.body.RightArm);
     const shield = me.equipped.get(sdk.body.LeftArm);
-    const isDone = shield.prefixnum === sdk.locale.items.Spirit
-      && (SetUp.finalBuild !== "Wind" || shield.tier >= 100000);
+    /** @type {Record<string, number>} */
+    const finalSpiritTiers = { Wind: 100000, Hammerdin: 110000 };
+    const wantedTier = finalSpiritTiers[SetUp.finalBuild] || 1000;
 
-    if (isDone && !me.checkItem({ name: sdk.locale.items.CalltoArms }).have) return;
+    if (shield.tier >= wantedTier) return;
+    // a paladin's next Spirit can be better, he only makes it in a base with more resistances
+    if (me.druid && wantedTier === 1000 && shield.prefixnum === sdk.locale.items.Spirit) return;
+    // no hand free for a shield, e.g. Wolf with Ribcracker
+    if (weapon.twoHanded && weapon.tier >= 100000) return;
   }
 
   const SpiritRunes = [
