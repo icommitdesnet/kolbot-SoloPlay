@@ -17,7 +17,7 @@
   if (me.getItem(sdk.items.runes.Lum)) {
     NTIP.addLine(
       // nip
-      "[name] in (demonhidearmor, duskshroud, ghostarmor, lightplate, mageplate, serpentskinarmor, trellisedarmor, wyrmhide) && [flag] != ethereal && [quality] >= normal && [quality] <= superior # [sockets] == 2 && [maxdurability] == 0 # [mq] == 1"
+      "[name] in (demonhidearmor, duskshroud, ghostarmor, lightplate, mageplate, serpentskinarmor, trellisedarmor, wyrmhide) && [flag] != ethereal && [quality] >= normal && [quality] <= superior # [sockets] == 2 && [itemmaxdurabilitypercent] == 0 # [mq] == 1"
     );
   }
 
