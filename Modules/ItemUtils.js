@@ -667,6 +667,15 @@
           if (!me.paladin || bodyLoc[i] !== sdk.body.LeftArm || base.getItemType() !== "Shield") {
             return true;
           }
+          if (SetUp.finalBuild === "Hammerdin") {
+            // his final Spirit needs perfect rolls in a base with 45 resistances. He goes on making Spirits until he has
+            // the rolls, then only a perfect base is worth another try
+            const perfectRolls = equippedItem.getStatEx(sdk.stats.FCR) === 35
+              && equippedItem.getStatEx(sdk.stats.MaxMana) === 112;
+            if (!perfectRolls || base.getStatEx(sdk.stats.FireResist) === 45) return true;
+
+            break;
+          }
           [itemsResists, baseResists] = [(getRes(equippedItem) - 115), getRes(base)];
           if (baseResists !== itemsResists && resCheck(baseResists, itemsResists)) return true;
 

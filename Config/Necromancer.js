@@ -256,9 +256,9 @@
       includeIfNotIncluded("SoloPlay/BuildFiles/Runewords/SpiritSword.js");
     }
   
-    // Spirit shield
+    // Spirit shield - Bone goes on until he has one with perfect rolls
     if (LADDER_ENABLED
-      && (me.equipped.get(sdk.body.LeftArm).tier < 1000
+      && (me.equipped.get(sdk.body.LeftArm).tier < (SetUp.finalBuild === "Bone" ? NTIP.MAX_TIER : 1000)
       || (me.equipped.get(sdk.body.LeftArmSecondary).prefixnum !== sdk.locale.items.Spirit)
       && me.equipped.get(sdk.body.RightArmSecondary).prefixnum === sdk.locale.items.CalltoArms)) {
       includeIfNotIncluded("SoloPlay/BuildFiles/Runewords/SpiritShield.js");
