@@ -393,6 +393,20 @@ const SharingIsCaring = (function () {
   };
 
   /**
+   * Hammerdin and Bone make Spirits until one has perfect rolls. The others help them out with bases for that, but
+   * low runes for hundreds of tries would never end, so they use the ones they find themselves.
+   * @returns {boolean} Do we only want another Spirit shield for better rolls?
+   */
+  const isRollingSpirit = function () {
+    const Spirit = sdk.locale.items.Spirit;
+    if (!["Hammerdin", "Bone"].includes(SetUp.finalBuild)) return false;
+    if (me.equipped.get(sdk.body.LeftArm).prefixnum !== Spirit) return false;
+    // the second one, on the weapon switch with Call to Arms, isn't another try
+    return me.equipped.get(sdk.body.RightArmSecondary).prefixnum !== sdk.locale.items.CalltoArms
+      || me.equipped.get(sdk.body.LeftArmSecondary).prefixnum === Spirit;
+  };
+
+  /**
    * How many of each rune our runewords take. The class configs only load the runewords that are still useful to us,
    * so their pickit lines are what we need. Runes for cube recipes and for socketing other items don't count.
    * @returns {{ needs: Map<number, number>, others: any[][] }} others: pickit rules that want runes for something else
@@ -436,6 +450,7 @@ const SharingIsCaring = (function () {
     files.forEach(function (lines, file) {
       const recipe = getRecipe(file, lines.map(line => line.classid));
       recipe && known.push(recipe);
+      if (file === "SpiritShield.js" && isRollingSpirit()) return;
       lines.forEach(function (line) {
         if (!line.active) return;
         if (line.limit) {
@@ -548,13 +563,16 @@ const SharingIsCaring = (function () {
   /**
    * @param {ItemUnit} item
    * @param {SharingBase[]} bases
-   * @returns {SharingBase[]} the wanted bases this item can be
+   * @returns {SharingBase[]} the wanted bases this item can be, without those for runewords that can't be better than
+   * what we wear
    */
   const getMatchingBases = function (item, bases) {
     if (!isEmptyBase(item)) return [];
+    const { canBeBetter } = require("../Modules/RunewordPreview");
     return bases.filter(function (base) {
       return base.classid === item.classid && (base.sockets === item.sockets || item.sockets === 0)
-        && (!base.eth || (base.eth === Roll.Eth) === !!item.ethereal);
+        && (!base.eth || (base.eth === Roll.Eth) === !!item.ethereal)
+        && canBeBetter(item, Runeword.findByName(base.runeword));
     });
   };
 

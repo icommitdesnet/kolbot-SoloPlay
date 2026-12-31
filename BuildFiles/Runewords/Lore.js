@@ -1,13 +1,4 @@
 (function () {
-  // A druid keeps looking for Lore until he has his final helmet. Stop once he wears something better: a Lore without
-  // skills on the pelt scores about 310 (up to 380 in hardcore), Andariel's Visage for example far more. While he wears
-  // a Lore go on, the next pelt can be better.
-  if (me.druid) {
-    const helm = me.equipped.get(sdk.body.Head);
-
-    if (helm.tier >= 400 && helm.prefixnum !== sdk.locale.items.Lore) return;
-  }
-
   const needSol = function () {
     return !me.getItem(sdk.items.runes.Sol);
   };
