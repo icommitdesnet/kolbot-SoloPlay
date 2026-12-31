@@ -96,4 +96,21 @@
   Config.Runewords.push([Runeword.ChainsofHonor, "wyrmhide", Roll.NonEth, 100]);
 
   Config.KeepRunewords.push("[type] == armor # [fireresist] == 65 && [hpregen] == 7");
+
+  // everything it gives in an armor, including the runes
+  require("../../Modules/RunewordPreview").setStats(Runeword.ChainsofHonor, "Armor", [
+    { stat: sdk.stats.FireResist, min: 65, max: 65 },
+    { stat: sdk.stats.LightResist, min: 65, max: 65 },
+    { stat: sdk.stats.ColdResist, min: 65, max: 65 },
+    { stat: sdk.stats.PoisonResist, min: 65, max: 65 },
+    { stat: sdk.stats.ArmorPercent, min: 70, max: 70 },
+    { stat: sdk.stats.DemonDamagePercent, min: 200, max: 200 },
+    { stat: sdk.stats.UndeadDamagePercent, min: 100, max: 100 },
+    { stat: sdk.stats.LifeLeech, min: 8, max: 8 },
+    { stat: sdk.stats.AllSkills, min: 2, max: 2 },
+    { stat: sdk.stats.Strength, min: 20, max: 20 },
+    { stat: sdk.stats.HpRegen, min: 7, max: 7 },
+    { stat: sdk.stats.DamageResist, min: 8, max: 8 },
+    { stat: sdk.stats.MagicBonus, min: 25, max: 25 },
+  ]);
 })();

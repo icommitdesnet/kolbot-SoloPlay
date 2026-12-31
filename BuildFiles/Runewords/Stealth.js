@@ -25,4 +25,16 @@
   Config.Runewords.push([Runeword.Stealth, "studdedleather"]);
 
   Config.KeepRunewords.push("[type] == armor # [frw] == 25");
+
+  // everything it gives in an armor, including the runes
+  require("../../Modules/RunewordPreview").setStats(Runeword.Stealth, "Armor", [
+    { stat: sdk.stats.MagicDamageReduction, min: 3, max: 3 },
+    { stat: sdk.stats.Dexterity, min: 6, max: 6 },
+    { stat: sdk.stats.MaxStamina, min: 15, max: 15 },
+    { stat: sdk.stats.FRW, min: 25, max: 25 },
+    { stat: sdk.stats.FCR, min: 25, max: 25 },
+    { stat: sdk.stats.FHR, min: 25, max: 25 },
+    { stat: sdk.stats.PoisonResist, min: 30, max: 30 },
+    { stat: sdk.stats.ManaRecoveryBonus, min: 15, max: 15 },
+  ]);
 })();

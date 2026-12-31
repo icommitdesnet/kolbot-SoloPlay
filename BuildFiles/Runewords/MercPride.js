@@ -42,4 +42,20 @@
   Config.Runewords.push([Runeword.Pride, "thresher"]);
 
   Config.KeepRunewords.push("[type] == polearm # [concentrationaura] >= 16");
+
+  // everything it gives in a weapon, including the runes
+  require("../../Modules/RunewordPreview").setStats(Runeword.Pride, "Weapon", [
+    { stat: sdk.stats.PerLevelDamageDemon, min: 8, max: 8 },
+    { stat: sdk.stats.LightMinDamage, min: 50, max: 50 },
+    { stat: sdk.stats.LightMaxDamage, min: 280, max: 280 },
+    { stat: sdk.stats.ToHitPercent, min: 260, max: 300 },
+    { stat: sdk.stats.SkillOnAura, skill: sdk.skills.Concentration, min: 16, max: 20 },
+    { stat: sdk.stats.SkillWhenStruck, skill: sdk.skills.FireWall, level: 17, min: 25, max: 25 },
+    { stat: sdk.stats.HpRegen, min: 8, max: 8 },
+    { stat: sdk.stats.PerLevelFindGold, min: 15, max: 15 },
+    { stat: sdk.stats.Freeze, min: 3, max: 3 },
+    { stat: sdk.stats.Stupidity, min: 1, max: 1 },
+    { stat: sdk.stats.Vitality, min: 10, max: 10 },
+    { stat: sdk.stats.DeadlyStrike, min: 20, max: 20 },
+  ]);
 })();

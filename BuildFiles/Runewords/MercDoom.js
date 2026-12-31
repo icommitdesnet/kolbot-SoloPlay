@@ -87,4 +87,19 @@
   Config.Runewords.push([Runeword.Doom, "crypticaxe", Roll.All, 100]);
   Config.Runewords.push([Runeword.Doom, "thresher", Roll.All, 100]);
   Config.KeepRunewords.push("[type] == polearm # [holyfreezeaura] == 12");
+
+  // everything it gives in a weapon, including the runes
+  require("../../Modules/RunewordPreview").setStats(Runeword.Doom, "Weapon", [
+    { stat: sdk.stats.EnhancedDamage, min: 330, max: 370 },
+    { stat: sdk.stats.SkillOnAura, skill: sdk.skills.HolyFreeze, min: 12, max: 12 },
+    { stat: sdk.stats.IAS, min: 45, max: 45 },
+    { stat: sdk.stats.PreventHeal, min: 1, max: 1 },
+    { stat: sdk.stats.PassiveColdPierce, min: 40, max: 60 },
+    { stat: sdk.stats.AllSkills, min: 2, max: 2 },
+    { stat: sdk.stats.SkillOnHit, skill: sdk.skills.Volcano, level: 18, min: 5, max: 5 },
+    { stat: sdk.stats.ReqPercent, min: -20, max: -20 },
+    { stat: sdk.stats.OpenWounds, min: 25, max: 25 },
+    { stat: sdk.stats.DeadlyStrike, min: 20, max: 20 },
+    { stat: sdk.stats.Freeze, min: 3, max: 3 },
+  ]);
 })();

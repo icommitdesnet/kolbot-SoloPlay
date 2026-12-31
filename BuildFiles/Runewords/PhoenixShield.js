@@ -54,4 +54,18 @@
   Config.Runewords.push([Runeword.Phoenix, "monarch"]);
 
   Config.KeepRunewords.push("[type] == shield # [passivefirepierce] >= 28");
+
+  // everything it gives in a shield, including the runes
+  require("../../Modules/RunewordPreview").setStats(Runeword.Phoenix, "Shield", [
+    { stat: sdk.stats.EnhancedDamage, min: 350, max: 400 },
+    { stat: sdk.stats.ArmorClassVsMissile, min: 350, max: 400 },
+    { stat: sdk.stats.SkillOnHit, skill: sdk.skills.Firestorm, level: 22, min: 40, max: 40 },
+    { stat: sdk.stats.SkillOnLevelUp, skill: sdk.skills.Blaze, level: 40, min: 100, max: 100 },
+    { stat: sdk.stats.PassiveFirePierce, min: 28, max: 28 },
+    { stat: sdk.stats.SkillOnAura, skill: sdk.skills.Redemption, min: 10, max: 15 },
+    { stat: sdk.stats.AbsorbFire, min: 15, max: 21 },
+    { stat: sdk.stats.MaxFireResist, min: 10, max: 10 },
+    { stat: sdk.stats.MaxLightResist, min: 5, max: 5 },
+    { stat: sdk.stats.MaxHp, min: 50, max: 50 },
+  ]);
 })();

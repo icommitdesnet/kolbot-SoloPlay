@@ -71,4 +71,22 @@
   }
 
   Config.KeepRunewords.push("([type] == bow || [type] == amazonbow) && [flag] == runeword # [fanaticismaura] >= 12 && [itemallskills] >= 1");
+
+  // everything it gives in a weapon, including the runes
+  require("../../Modules/RunewordPreview").setStats(Runeword.Faith, "Weapon", [
+    { stat: sdk.stats.EnhancedDamage, min: 330, max: 330 },
+    { stat: sdk.stats.ToHitPercent, min: 300, max: 300 },
+    { stat: sdk.stats.FireMinDamage, min: 120, max: 120 },
+    { stat: sdk.stats.FireMaxDamage, min: 120, max: 120 },
+    { stat: sdk.stats.FireResist, min: 15, max: 15 },
+    { stat: sdk.stats.LightResist, min: 15, max: 15 },
+    { stat: sdk.stats.ColdResist, min: 15, max: 15 },
+    { stat: sdk.stats.PoisonResist, min: 15, max: 15 },
+    { stat: sdk.stats.SkillOnAura, skill: sdk.skills.Fanaticism, min: 12, max: 15 },
+    { stat: sdk.stats.AllSkills, min: 1, max: 2 },
+    { stat: sdk.stats.IgnoreTargetDefense, min: 1, max: 1 },
+    { stat: sdk.stats.GoldBonus, min: 75, max: 75 },
+    { stat: sdk.stats.UndeadtoHit, min: 50, max: 50 },
+    { stat: sdk.stats.UndeadDamagePercent, min: 75, max: 75 },
+  ]);
 })();

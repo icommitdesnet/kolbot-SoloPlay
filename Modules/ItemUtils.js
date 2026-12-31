@@ -417,6 +417,12 @@
    */
   const betterBaseThanWearing = function (base, verbose = Settings.debugging.baseCheck, runeword = null) {
     if (!base || !base.isBaseType) return false;
+    if (!require("./RunewordPreview").isUsefulBase(base, runeword)) {
+      if (verbose) {
+        console.log("ÿc9BetterThanWearingCheckÿc0 :: " + base.name + " can't become a better runeword than what we wear");
+      }
+      return false;
+    }
 
     let name = "";
     let itemsResists, baseResists, itemsTotalDmg, baseDmg, itemsDefense, baseDefense;

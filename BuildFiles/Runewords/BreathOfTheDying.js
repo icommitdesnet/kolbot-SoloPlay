@@ -48,4 +48,25 @@
   Config.Runewords.push([Runeword.BreathoftheDying, "colossusblade"]);
 
   Config.KeepRunewords.push("[type] == sword # [ias] >= 60 && [enhanceddamage] >= 350");
+
+  // everything it gives in a weapon, including the runes
+  require("../../Modules/RunewordPreview").setStats(Runeword.BreathoftheDying, "Weapon", [
+    { stat: sdk.stats.IAS, min: 60, max: 60 },
+    { stat: sdk.stats.UndeadDamagePercent, min: 200, max: 200 },
+    { stat: sdk.stats.LifeLeech, min: 12, max: 15 },
+    { stat: sdk.stats.PreventHeal, min: 1, max: 1 },
+    { stat: sdk.stats.SkillOnKill, skill: sdk.skills.PoisonNova, level: 20, min: 50, max: 50 },
+    { stat: sdk.stats.EnhancedDamage, min: 350, max: 400 },
+    { stat: sdk.stats.Strength, min: 30, max: 30 },
+    { stat: sdk.stats.Energy, min: 30, max: 30 },
+    { stat: sdk.stats.Dexterity, min: 30, max: 30 },
+    { stat: sdk.stats.Vitality, min: 30, max: 30 },
+    { stat: sdk.stats.ManaLeech, min: 7, max: 7 },
+    { stat: sdk.stats.ReqPercent, min: -20, max: -20 },
+    { stat: sdk.stats.LightRadius, min: 1, max: 1 },
+    { stat: sdk.stats.ToHit, min: 50, max: 50 },
+    { stat: sdk.stats.UndeadtoHit, min: 50, max: 50 },
+    { stat: sdk.stats.Indestructible, min: 1, max: 1 },
+    { stat: sdk.stats.FractionalTargetAc, min: 25, max: 25 },
+  ]);
 })();

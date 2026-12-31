@@ -33,4 +33,15 @@
   Config.Runewords.push([Runeword.Myth, "wyrmhide"]);
 
   Config.KeepRunewords.push("[type] == armor # [barbarianskills] == 2");
+
+  // everything it gives in an armor, including the runes
+  require("../../Modules/RunewordPreview").setStats(Runeword.Myth, "Armor", [
+    { stat: sdk.stats.SkillOnHit, skill: sdk.skills.Taunt, level: 1, min: 10, max: 10 },
+    { stat: sdk.stats.SkillWhenStruck, skill: sdk.skills.Howl, level: 1, min: 3, max: 3 },
+    { stat: sdk.stats.AddClassSkills, subid: sdk.player.class.Barbarian, min: 2, max: 2 },
+    { stat: sdk.stats.HpRegen, min: 10, max: 10 },
+    { stat: sdk.stats.ReqPercent, min: -15, max: -15 },
+    { stat: sdk.stats.AttackerTakesDamage, min: 14, max: 14 },
+    { stat: sdk.stats.ArmorClassVsMissile, min: 30, max: 30 },
+  ]);
 })();

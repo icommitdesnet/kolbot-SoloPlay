@@ -55,4 +55,24 @@
 
   Config.Runewords.push([Runeword.Silence, "phaseblade"]);
   Config.KeepRunewords.push("[type] == sword # [itemallskills] == 2 && [ias] == 20 && [fireresist] == 75");
+
+  // everything it gives in a weapon, including the runes
+  require("../../Modules/RunewordPreview").setStats(Runeword.Silence, "Weapon", [
+    { stat: sdk.stats.ManaLeech, min: 11, max: 11 },
+    { stat: sdk.stats.Stupidity, min: 33, max: 33 },
+    { stat: sdk.stats.EnhancedDamage, min: 200, max: 200 },
+    { stat: sdk.stats.IAS, min: 20, max: 20 },
+    { stat: sdk.stats.FireResist, min: 75, max: 75 },
+    { stat: sdk.stats.LightResist, min: 75, max: 75 },
+    { stat: sdk.stats.ColdResist, min: 75, max: 75 },
+    { stat: sdk.stats.PoisonResist, min: 75, max: 75 },
+    { stat: sdk.stats.AllSkills, min: 2, max: 2 },
+    { stat: sdk.stats.FHR, min: 20, max: 20 },
+    { stat: sdk.stats.Howl, min: 32, max: 32 },
+    { stat: sdk.stats.UndeadtoHit, min: 50, max: 50 },
+    { stat: sdk.stats.UndeadDamagePercent, min: 75, max: 75 },
+    { stat: sdk.stats.ReqPercent, min: -20, max: -20 },
+    { stat: sdk.stats.MagicBonus, min: 30, max: 30 },
+    { stat: sdk.stats.ManaAfterKill, min: 2, max: 2 },
+  ]);
 })();

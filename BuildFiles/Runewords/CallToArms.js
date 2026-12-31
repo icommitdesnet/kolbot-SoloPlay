@@ -60,4 +60,20 @@
 
   Config.Runewords.push([Runeword.CallToArms, "crystalsword"]);
   Config.KeepRunewords.push("[type] == sword # [plusskillbattleorders] >= 1");
+
+  // everything it gives in a weapon, including the runes
+  require("../../Modules/RunewordPreview").setStats(Runeword.CallToArms, "Weapon", [
+    { stat: sdk.stats.IAS, min: 40, max: 40 },
+    { stat: sdk.stats.EnhancedDamage, min: 250, max: 290 },
+    { stat: sdk.stats.AllSkills, min: 1, max: 1 },
+    { stat: sdk.stats.OSkill, skill: sdk.skills.BattleCommand, min: 2, max: 6 },
+    { stat: sdk.stats.OSkill, skill: sdk.skills.BattleOrders, min: 1, max: 6 },
+    { stat: sdk.stats.OSkill, skill: sdk.skills.BattleCry, min: 1, max: 4 },
+    { stat: sdk.stats.HpRegen, min: 12, max: 12 },
+    { stat: sdk.stats.LifeLeech, min: 7, max: 7 },
+    { stat: sdk.stats.FireMinDamage, min: 5, max: 5 },
+    { stat: sdk.stats.FireMaxDamage, min: 30, max: 30 },
+    { stat: sdk.stats.PreventHeal, min: 1, max: 1 },
+    { stat: sdk.stats.MagicBonus, min: 30, max: 30 },
+  ]);
 })();

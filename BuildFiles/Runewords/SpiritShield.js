@@ -55,4 +55,19 @@
   }
 
   Config.KeepRunewords.push("[type] == shield # [fcr] >= 25 && [maxmana] >= 89");
+
+  // everything it gives in a shield, including the runes
+  require("../../Modules/RunewordPreview").setStats(Runeword.Spirit, "Shield", [
+    { stat: sdk.stats.FHR, min: 55, max: 55 },
+    { stat: sdk.stats.MaxMana, min: 89, max: 112 },
+    { stat: sdk.stats.ArmorClassVsMissile, min: 250, max: 250 },
+    { stat: sdk.stats.Vitality, min: 22, max: 22 },
+    { stat: sdk.stats.FCR, min: 25, max: 35 },
+    { stat: sdk.stats.AbsorbMagic, min: 3, max: 8 },
+    { stat: sdk.stats.AllSkills, min: 2, max: 2 },
+    { stat: sdk.stats.PoisonResist, min: 35, max: 35 },
+    { stat: sdk.stats.ColdResist, min: 35, max: 35 },
+    { stat: sdk.stats.LightResist, min: 35, max: 35 },
+    { stat: sdk.stats.AttackerTakesDamage, min: 14, max: 14 },
+  ]);
 })();

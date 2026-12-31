@@ -131,6 +131,10 @@ Pickit.checkItem = function (unit) {
 
   if (rval.result === Pickit.Result.WANTED && unit.isBaseType) {
     if (NTIP.CheckItem(unit, NTIP.NoTier)) {
+      // don't collect bases for runewords that can't be better than what we wear
+      if (!require("../Modules/RunewordPreview").isUsefulBase(unit)) {
+        return NTIP.CheckItem(unit, NTIP.CheckList, true);
+      }
       return resultObj(Pickit.Result.SOLOWANTS, "Base Type Item");
     }
   }

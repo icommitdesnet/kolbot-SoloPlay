@@ -63,4 +63,19 @@
   Config.Recipes.push([Recipe.Socket.Weapon, "colossussword"]);
 
   Config.KeepRunewords.push("[type] == sword # [enhanceddamage] >= 160 && [tohit] >= 250 && [itemallskills] >= 1");
+
+  // everything it gives in a weapon, including the runes
+  require("../../Modules/RunewordPreview").setStats(Runeword.Honor, "Weapon", [
+    { stat: sdk.stats.EnhancedDamage, min: 160, max: 160 },
+    { stat: sdk.stats.HpRegen, min: 10, max: 10 },
+    { stat: sdk.stats.AllSkills, min: 1, max: 1 },
+    { stat: sdk.stats.ToHit, min: 250, max: 250 },
+    { stat: sdk.stats.DeadlyStrike, min: 25, max: 25 },
+    { stat: sdk.stats.Strength, min: 10, max: 10 },
+    { stat: sdk.stats.LifeLeech, min: 7, max: 7 },
+    { stat: sdk.stats.LightRadius, min: 1, max: 1 },
+    { stat: sdk.stats.MaxDamage, min: 9, max: 9 },
+    { stat: sdk.stats.ManaAfterKill, min: 2, max: 2 },
+    { stat: sdk.stats.MinDamage, min: 9, max: 9 },
+  ]);
 })();

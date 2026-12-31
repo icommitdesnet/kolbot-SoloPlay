@@ -39,4 +39,18 @@
   Config.Recipes.push([Recipe.Socket.Shield, "bloodlordskull"]);
 
   Config.KeepRunewords.push("[type] == voodooheads # [fireresist] >= 25 && [itemmagicbonus] >= 25");
+
+  // everything it gives in a shield, including the runes
+  require("../../Modules/RunewordPreview").setStats(Runeword.Rhyme, "Shield", [
+    { stat: sdk.stats.FBR, min: 40, max: 40 },
+    { stat: sdk.stats.ToBlock, min: 20, max: 20 },
+    { stat: sdk.stats.FireResist, min: 25, max: 25 },
+    { stat: sdk.stats.LightResist, min: 25, max: 25 },
+    { stat: sdk.stats.ColdResist, min: 25, max: 25 },
+    { stat: sdk.stats.PoisonResist, min: 25, max: 25 },
+    { stat: sdk.stats.CannotbeFrozen, min: 1, max: 1 },
+    { stat: sdk.stats.GoldBonus, min: 50, max: 50 },
+    { stat: sdk.stats.MagicBonus, min: 25, max: 25 },
+    { stat: sdk.stats.ManaRecoveryBonus, min: 15, max: 15 },
+  ]);
 })();

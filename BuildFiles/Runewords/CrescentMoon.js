@@ -56,4 +56,18 @@
   }
 
   Config.KeepRunewords.push("[type] == sword # [ias] >= 20 && [passiveltngpierce] >= 35");
+
+  // everything it gives in a weapon, including the runes
+  require("../../Modules/RunewordPreview").setStats(Runeword.CrescentMoon, "Weapon", [
+    { stat: sdk.stats.PassiveLightningPierce, min: 35, max: 35 },
+    { stat: sdk.stats.IgnoreTargetDefense, min: 1, max: 1 },
+    { stat: sdk.stats.EnhancedDamage, min: 180, max: 220 },
+    { stat: sdk.stats.AbsorbMagic, min: 9, max: 11 },
+    { stat: sdk.stats.ChargedSkill, skill: sdk.skills.SpiritWolf, level: 18, min: 30, max: 30 },
+    { stat: sdk.stats.SkillOnHit, skill: sdk.skills.StaticField, level: 13, min: 7, max: 7 },
+    { stat: sdk.stats.SkillOnHit, skill: sdk.skills.ChainLightning, level: 17, min: 10, max: 10 },
+    { stat: sdk.stats.IAS, min: 20, max: 20 },
+    { stat: sdk.stats.OpenWounds, min: 25, max: 25 },
+    { stat: sdk.stats.ManaAfterKill, min: 2, max: 2 },
+  ]);
 })();

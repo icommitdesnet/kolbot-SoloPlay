@@ -137,4 +137,14 @@
   Config.Runewords.push([Runeword.Lore, "fullhelm"]);
 
   Config.KeepRunewords.push("([type] == circlet || [type] == helm) # [lightresist] >= 25");
+
+  // everything it gives in a helmet, including the runes
+  require("../../Modules/RunewordPreview").setStats(Runeword.Lore, "Helmet", [
+    { stat: sdk.stats.Energy, min: 10, max: 10 },
+    { stat: sdk.stats.AllSkills, min: 1, max: 1 },
+    { stat: sdk.stats.LightRadius, min: 2, max: 2 },
+    { stat: sdk.stats.ManaAfterKill, min: 2, max: 2 },
+    { stat: sdk.stats.LightResist, min: 30, max: 30 },
+    { stat: sdk.stats.NormalDamageReduction, min: 7, max: 7 },
+  ]);
 })();
