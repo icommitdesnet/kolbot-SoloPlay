@@ -72,4 +72,18 @@
   }
 
   Config.KeepRunewords.push("[type] == armor # [itemallskills] == 2");
+
+  // everything it gives in an armor, including the runes
+  require("../../Modules/RunewordPreview").setStats(Runeword.Enigma, "Armor", [
+    { stat: sdk.stats.Defense, min: 750, max: 775 },
+    { stat: sdk.stats.HealAfterKill, min: 14, max: 14 },
+    { stat: sdk.stats.FRW, min: 45, max: 45 },
+    { stat: sdk.stats.PerLevelStrength, min: 6, max: 6 },
+    { stat: sdk.stats.AllSkills, min: 2, max: 2 },
+    { stat: sdk.stats.PerLevelFindMagic, min: 8, max: 8 },
+    { stat: sdk.stats.OSkill, skill: sdk.skills.Teleport, min: 1, max: 1 },
+    { stat: sdk.stats.MaxHpPercent, min: 5, max: 5 },
+    { stat: sdk.stats.DamagetoMana, min: 15, max: 15 },
+    { stat: sdk.stats.DamageResist, min: 8, max: 8 },
+  ]);
 })();

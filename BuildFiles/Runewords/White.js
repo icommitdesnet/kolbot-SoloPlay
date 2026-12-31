@@ -41,4 +41,17 @@
   Config.Recipes.push([Recipe.Socket.Weapon, "unearthedwand"]);
 
   Config.KeepRunewords.push("[type] == wand # [fcr] >= 20");
+
+  // everything it gives in a weapon, including the runes
+  require("../../Modules/RunewordPreview").setStats(Runeword.White, "Weapon", [
+    { stat: sdk.stats.AddSkillTab, subid: sdk.skills.tabs.PoisonandBone, min: 3, max: 3 },
+    { stat: sdk.stats.MagicDamageReduction, min: 4, max: 4 },
+    { stat: sdk.stats.FCR, min: 20, max: 20 },
+    { stat: sdk.stats.MaxMana, min: 13, max: 13 },
+    { stat: sdk.stats.SingleSkill, skill: sdk.skills.BoneArmor, min: 3, max: 3 },
+    { stat: sdk.stats.SingleSkill, skill: sdk.skills.BoneSpear, min: 2, max: 2 },
+    { stat: sdk.stats.SingleSkill, skill: sdk.skills.SkeletonMastery, min: 4, max: 4 },
+    { stat: sdk.stats.Howl, min: 32, max: 32 },
+    { stat: sdk.stats.Vitality, min: 10, max: 10 },
+  ]);
 })();

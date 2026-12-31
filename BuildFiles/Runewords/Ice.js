@@ -75,4 +75,19 @@
 
     Config.KeepRunewords.push("[type] == demoncrossbow # [enhanceddamage] >= 140 && [passivecoldpierce] >= 25");
   }
+
+  // everything it gives in a weapon, including the runes
+  require("../../Modules/RunewordPreview").setStats(Runeword.Ice, "Weapon", [
+    { stat: sdk.stats.EnhancedDamage, min: 140, max: 210 },
+    { stat: sdk.stats.SkillOnAura, skill: sdk.skills.HolyFreeze, min: 18, max: 18 },
+    { stat: sdk.stats.PassiveColdMastery, min: 25, max: 30 },
+    { stat: sdk.stats.SkillOnHit, skill: sdk.skills.FrostNova, level: 22, min: 25, max: 25 },
+    { stat: sdk.stats.SkillOnLevelUp, skill: sdk.skills.Blizzard, level: 40, min: 100, max: 100 },
+    { stat: sdk.stats.PassiveColdPierce, min: 20, max: 20 },
+    { stat: sdk.stats.PerLevelFindGold, min: 25, max: 25 },
+    { stat: sdk.stats.LifeLeech, min: 7, max: 7 },
+    { stat: sdk.stats.IAS, min: 20, max: 20 },
+    { stat: sdk.stats.IgnoreTargetDefense, min: 1, max: 1 },
+    { stat: sdk.stats.DeadlyStrike, min: 20, max: 20 },
+  ]);
 })();

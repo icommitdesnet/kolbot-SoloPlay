@@ -26,4 +26,20 @@
   Config.Runewords.push([Runeword.KingsGrace, "colossussword"]);
 
   Config.KeepRunewords.push("[type] == sword # [enhanceddamage] >= 100 && [lifeleech] >= 7");
+
+  // everything it gives in a weapon, including the runes
+  require("../../Modules/RunewordPreview").setStats(Runeword.KingsGrace, "Weapon", [
+    { stat: sdk.stats.EnhancedDamage, min: 100, max: 100 },
+    { stat: sdk.stats.ToHit, min: 150, max: 150 },
+    { stat: sdk.stats.DemonDamagePercent, min: 100, max: 100 },
+    { stat: sdk.stats.UndeadDamagePercent, min: 50, max: 50 },
+    { stat: sdk.stats.DemontoHit, min: 100, max: 100 },
+    { stat: sdk.stats.UndeadtoHit, min: 100, max: 100 },
+    { stat: sdk.stats.LifeLeech, min: 7, max: 7 },
+    { stat: sdk.stats.FireMinDamage, min: 5, max: 5 },
+    { stat: sdk.stats.FireMaxDamage, min: 30, max: 30 },
+    { stat: sdk.stats.ColdMinDamage, min: 3, max: 3 },
+    { stat: sdk.stats.ColdMaxDamage, min: 14, max: 14 },
+    { stat: sdk.stats.ColdLength, min: 75, max: 75 },
+  ]);
 })();

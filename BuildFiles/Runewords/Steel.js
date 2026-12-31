@@ -45,4 +45,16 @@
   Config.Runewords.push([Runeword.Steel, "mythicalsword"]);
 
   Config.KeepRunewords.push("[type] == sword # [enhanceddamage] >= 20 && [ias] >= 25");
+
+  // everything it gives in a weapon, including the runes
+  require("../../Modules/RunewordPreview").setStats(Runeword.Steel, "Weapon", [
+    { stat: sdk.stats.IAS, min: 25, max: 25 },
+    { stat: sdk.stats.MinDamage, min: 3, max: 3 },
+    { stat: sdk.stats.MaxDamage, min: 3, max: 3 },
+    { stat: sdk.stats.OpenWounds, min: 50, max: 50 },
+    { stat: sdk.stats.EnhancedDamage, min: 20, max: 20 },
+    { stat: sdk.stats.ManaAfterKill, min: 2, max: 2 },
+    { stat: sdk.stats.LightRadius, min: 1, max: 1 },
+    { stat: sdk.stats.ToHit, min: 50, max: 50 },
+  ]);
 })();

@@ -34,4 +34,20 @@
   Config.Runewords.push([Runeword.Sanctuary, "hyperion", Roll.NonEth, 99]);
 
   Config.KeepRunewords.push("[type] == shield # [fhr] >= 20 && [enhanceddefense] >= 130 && [fireresist] >= 50");
+
+  // everything it gives in a shield, including the runes
+  require("../../Modules/RunewordPreview").setStats(Runeword.Sanctuary, "Shield", [
+    { stat: sdk.stats.ToBlock, min: 20, max: 20 },
+    { stat: sdk.stats.FBR, min: 20, max: 20 },
+    { stat: sdk.stats.ArmorPercent, min: 130, max: 160 },
+    { stat: sdk.stats.ArmorClassVsMissile, min: 250, max: 250 },
+    { stat: sdk.stats.FireResist, min: 50, max: 70 },
+    { stat: sdk.stats.LightResist, min: 50, max: 70 },
+    { stat: sdk.stats.ColdResist, min: 50, max: 70 },
+    { stat: sdk.stats.PoisonResist, min: 50, max: 70 },
+    { stat: sdk.stats.FHR, min: 20, max: 20 },
+    { stat: sdk.stats.ChargedSkill, skill: sdk.skills.SlowMissiles, level: 12, min: 60, max: 60 },
+    { stat: sdk.stats.Dexterity, min: 20, max: 20 },
+    { stat: sdk.stats.MagicDamageReduction, min: 7, max: 7 },
+  ]);
 })();

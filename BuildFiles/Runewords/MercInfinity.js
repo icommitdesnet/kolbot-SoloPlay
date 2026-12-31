@@ -36,4 +36,18 @@
   Config.Runewords.push([Runeword.Infinity, "thresher", Roll.All, 100]);
 
   Config.KeepRunewords.push("[type] == polearm # [convictionaura] >= 12");
+
+  // everything it gives in a weapon, including the runes
+  require("../../Modules/RunewordPreview").setStats(Runeword.Infinity, "Weapon", [
+    { stat: sdk.stats.EnhancedDamage, min: 255, max: 325 },
+    { stat: sdk.stats.FRW, min: 35, max: 35 },
+    { stat: sdk.stats.PerLevelVitality, min: 4, max: 4 },
+    { stat: sdk.stats.SkillOnAura, skill: sdk.skills.Conviction, min: 12, max: 12 },
+    { stat: sdk.stats.SkillOnKill, skill: sdk.skills.ChainLightning, level: 20, min: 50, max: 50 },
+    { stat: sdk.stats.PassiveLightningPierce, min: 45, max: 55 },
+    { stat: sdk.stats.ChargedSkill, skill: sdk.skills.CycloneArmor, level: 21, min: 30, max: 30 },
+    { stat: sdk.stats.CrushingBlow, min: 40, max: 40 },
+    { stat: sdk.stats.PreventHeal, min: 1, max: 1 },
+    { stat: sdk.stats.MagicBonus, min: 30, max: 30 },
+  ]);
 })();

@@ -45,4 +45,18 @@
     Config.Runewords.push([Runeword.LastWish, "phaseblade"]);
     Config.KeepRunewords.push("[type] == sword # [mightaura] >= 17");
   }
+
+  // everything it gives in a weapon, including the runes
+  require("../../Modules/RunewordPreview").setStats(Runeword.LastWish, "Weapon", [
+    { stat: sdk.stats.EnhancedDamage, min: 330, max: 375 },
+    { stat: sdk.stats.SkillOnAttack, skill: sdk.skills.ChargedBolt, level: 20, min: 20, max: 20 },
+    { stat: sdk.stats.SkillOnHit, skill: sdk.skills.LifeTap, level: 18, min: 10, max: 10 },
+    { stat: sdk.stats.SkillWhenStruck, skill: sdk.skills.Fade, level: 11, min: 6, max: 6 },
+    { stat: sdk.stats.CrushingBlow, min: 60, max: 70 },
+    { stat: sdk.stats.PerLevelFindMagic, min: 4, max: 4 },
+    { stat: sdk.stats.SkillOnAura, skill: sdk.skills.Might, min: 17, max: 17 },
+    { stat: sdk.stats.IgnoreTargetDefense, min: 3, max: 3 },
+    { stat: sdk.stats.PreventHeal, min: 1, max: 1 },
+    { stat: sdk.stats.Stupidity, min: 1, max: 1 },
+  ]);
 })();

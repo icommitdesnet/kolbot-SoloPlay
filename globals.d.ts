@@ -302,6 +302,18 @@ declare global {
     socketed?: MockItemSnapshot[];
   }
 
+  /** One stat of a runeword, for RunewordPreview.setStats. min and max differ if it can roll. */
+  interface RunewordStat {
+    stat: number;
+    /** e.g. the class or skill tab */
+    subid?: number;
+    skill?: number;
+    /** chance to cast and charges only, min and max are the chance or the number of charges */
+    level?: number;
+    min: number;
+    max: number;
+  }
+
   /** The merc as MockMerc.update stored him: his stats that scoring reads, and his equipped items */
   interface MockMercData {
     classid: number;

@@ -64,4 +64,21 @@
     Config.Runewords.push([Runeword.Grief, "phaseblade"]);
     Config.KeepRunewords.push("[type] == sword # [ias] >= 30 && [itemdeadlystrike] == 20 && [passivepoispierce] >= 20");
   }
+
+  // everything it gives in a weapon, including the runes
+  require("../../Modules/RunewordPreview").setStats(Runeword.Grief, "Weapon", [
+    { stat: sdk.stats.PerLevelDamageDemon, min: 15, max: 15 },
+    { stat: sdk.stats.NormalDamage, min: 340, max: 400 },
+    { stat: sdk.stats.IAS, min: 30, max: 40 },
+    { stat: sdk.stats.SkillOnHit, skill: sdk.skills.Venom, level: 15, min: 35, max: 35 },
+    { stat: sdk.stats.PassivePoisonPierce, min: 20, max: 25 },
+    { stat: sdk.stats.IgnoreTargetDefense, min: 1, max: 1 },
+    { stat: sdk.stats.HealAfterKill, min: 10, max: 15 },
+    { stat: sdk.stats.FractionalTargetAc, min: 25, max: 25 },
+    { stat: sdk.stats.ManaAfterKill, min: 2, max: 2 },
+    { stat: sdk.stats.DeadlyStrike, min: 20, max: 20 },
+    { stat: sdk.stats.PreventHeal, min: 1, max: 1 },
+    { stat: sdk.stats.FireMinDamage, min: 5, max: 5 },
+    { stat: sdk.stats.FireMaxDamage, min: 30, max: 30 },
+  ]);
 })();

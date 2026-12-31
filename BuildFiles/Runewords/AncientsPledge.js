@@ -42,4 +42,14 @@
   Config.Runewords.push([Runeword.AncientsPledge, "largeshield"]);
 
   Config.KeepRunewords.push("[type] == shield # [fireresist]+[lightresist]+[coldresist]+[poisonresist] >= 187");
+
+  // everything it gives in a shield, including the runes
+  require("../../Modules/RunewordPreview").setStats(Runeword.AncientsPledge, "Shield", [
+    { stat: sdk.stats.ColdResist, min: 43, max: 43 },
+    { stat: sdk.stats.FireResist, min: 48, max: 48 },
+    { stat: sdk.stats.LightResist, min: 48, max: 48 },
+    { stat: sdk.stats.PoisonResist, min: 48, max: 48 },
+    { stat: sdk.stats.ArmorPercent, min: 50, max: 50 },
+    { stat: sdk.stats.DamagetoMana, min: 10, max: 10 },
+  ]);
 })();

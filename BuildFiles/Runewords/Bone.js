@@ -31,4 +31,17 @@
   Config.Runewords.push([Runeword.Bone, "wyrmhide"]);
 
   Config.KeepRunewords.push("[type] == armor # [fireresist] == 30 && [normaldamagereduction] == 7");
+
+  // everything it gives in an armor, including the runes
+  require("../../Modules/RunewordPreview").setStats(Runeword.Bone, "Armor", [
+    { stat: sdk.stats.SkillOnHit, skill: sdk.skills.BoneSpear, level: 10, min: 15, max: 15 },
+    { stat: sdk.stats.SkillWhenStruck, skill: sdk.skills.BoneArmor, level: 10, min: 15, max: 15 },
+    { stat: sdk.stats.AddClassSkills, subid: sdk.player.class.Necromancer, min: 2, max: 2 },
+    { stat: sdk.stats.MaxMana, min: 100, max: 150 },
+    { stat: sdk.stats.NormalDamageReduction, min: 7, max: 7 },
+    { stat: sdk.stats.FireResist, min: 30, max: 30 },
+    { stat: sdk.stats.LightResist, min: 30, max: 30 },
+    { stat: sdk.stats.ColdResist, min: 30, max: 30 },
+    { stat: sdk.stats.PoisonResist, min: 30, max: 30 },
+  ]);
 })();
