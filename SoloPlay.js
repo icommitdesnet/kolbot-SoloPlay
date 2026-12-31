@@ -421,12 +421,12 @@ function main () {
   if (Config.LastMessage) {
     switch (typeof Config.LastMessage) {
     case "string":
-      say(Config.LastMessage.replace("$nextgame", DataFile.getStats().nextGame, "i"));
+      say(Config.LastMessage.replace(/\$nextgame/i, DataFile.getStats().nextGame));
 
       break;
     case "object":
       for (let i = 0; i < Config.LastMessage.length; i += 1) {
-        say(Config.LastMessage[i].replace("$nextgame", DataFile.getStats().nextGame, "i"));
+        say(Config.LastMessage[i].replace(/\$nextgame/i, DataFile.getStats().nextGame));
       }
 
       break;

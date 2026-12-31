@@ -1011,7 +1011,7 @@ Item.logItem = function (action, unit, keptLine, force) {
   let desc = (this.getItemDesc(unit) || "");
   let color = (unit.getColor() || -1);
 
-  if (action.match("kept", "i")) {
+  if (/kept/i.test(action)) {
     lastArea = DataFile.getStats().lastArea;
     lastArea && (desc += ("\n\\xffc0Area: " + lastArea));
   }
@@ -1021,7 +1021,7 @@ Item.logItem = function (action, unit, keptLine, force) {
   const charmCheck = (unit.isCharm && CharmEquip.check(unit));
   const nTResult = NTIP.CheckItem(unit, NTIP.CheckList) === 1;
 
-  if (!action.match("kept", "i") && !action.match("Shopped") && hasTier) {
+  if (!/kept/i.test(action) && !action.match("Shopped") && hasTier) {
     if (!mercCheck) {
       if (unit.isCharm) {
         NTIP.GetCharmTier(unit) > 0 && (desc += ("\n\\xffc0Autoequip charm tier: " + NTIP.GetCharmTier(unit)));
