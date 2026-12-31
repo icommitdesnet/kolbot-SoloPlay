@@ -1,4 +1,14 @@
 (function () {
+  // Druids wear a second Spirit on swap only once they have Call to Arms. Until then the one they wear is enough,
+  // more of them would just use up runes. Wind keeps trying until it has its final shield (35 fcr).
+  if (me.druid) {
+    const shield = me.equipped.get(sdk.body.LeftArm);
+    const isDone = shield.prefixnum === sdk.locale.items.Spirit
+      && (SetUp.finalBuild !== "Wind" || shield.tier >= 100000);
+
+    if (isDone && !me.checkItem({ name: sdk.locale.items.CalltoArms }).have) return;
+  }
+
   const SpiritRunes = [
     "[name] == TalRune # # [maxquantity] == 1",
     "[name] == ThulRune # # [maxquantity] == 1",
