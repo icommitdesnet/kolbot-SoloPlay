@@ -110,7 +110,7 @@ const SetUp = (function () {
 
         // try to see if we can correct the finalBuild
         for (let build of possibleBuilds) {
-          let match = me.data.finalBuild.match(new RegExp(build, "i"));
+          let match = me.data.finalBuild.match(build, "gi");
         
           if (match) {
             console.log(match);
