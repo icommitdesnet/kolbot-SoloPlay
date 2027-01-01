@@ -1134,6 +1134,8 @@ Town.doChores = function (repair = false, givenTasks = {}) {
     AutoEquip.run();
     Mercenary.hireMerc();
     Item.autoEquipMerc();
+    // crafted items and replaced gear weren't there when clearInventory offered the rest
+    SharingIsCaring.beforeSelling();
     Town.haveItemsToSell() && Town.sellItems() && me.cancelUIFlags();
     Town.clearJunk();
     Town.stash();

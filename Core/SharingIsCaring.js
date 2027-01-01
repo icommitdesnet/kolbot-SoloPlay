@@ -1883,6 +1883,30 @@ const SharingIsCaring = (function () {
     },
 
     /**
+     * We or our merc put on something better and the old item is on the cursor, called before it may be dropped.
+     * A "no" to the same kind of item doesn't count here, what was good enough to wear is worth a question.
+     * @param {ItemUnit} item
+     */
+    onReplaced: function (item) {
+      if (!isSharing() || item.mode !== sdk.items.mode.onCursor || offered.has(item.gid)) return;
+
+      try {
+        if (!isShareable(item) || !canReserve(false, true) || !Storage.Inventory.CanFit(item)) return;
+        /** @type {string | null} */
+        let line = null;
+        peers.forEach(function (peer) {
+          line === null && (line = getWantedLine(item, peer));
+        });
+        if (line === null) return;
+        // checkItem wants it from now on, until the others were asked
+        pickedForOthers.set(item.gid, false);
+        log("Took off " + item.prettyPrint.trim() + ", keeping it until the others were asked, line: " + line);
+      } catch (e) {
+        logError("Couldn't check a replaced item", e);
+      }
+    },
+
+    /**
      * @param {ItemUnit} item
      * @returns {boolean} true if we keep it for another profile
      */

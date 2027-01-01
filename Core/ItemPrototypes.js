@@ -89,6 +89,7 @@ Unit.prototype.canEquipMerc = function (bodyLoc = -1) {
 /** @this {ItemUnit} */
 Unit.prototype.shouldKeep = function () {
   if (this === undefined || this.type !== sdk.unittype.Item) return false;
+  SharingIsCaring.onReplaced(this);
 
   if (Pickit.checkItem(this).result === 1
     // only keep wanted items or cubing items (in rare cases where weapon being used is also a cubing wanted item)

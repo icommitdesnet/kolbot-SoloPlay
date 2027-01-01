@@ -174,6 +174,7 @@ Normal and superior items have nothing to identify, so the finder asks while the
 
 - No answer within a second counts as a no. This happens when the other profile is between two games, loading or visiting someone.
 - If several profiles want an item, final build items win over upgrades, then the bigger gain wins. Runes follow the rule above.
+- Crafted items the finder doesn't need are offered right after crafting. Gear that it or its mercenary replaces with something better is kept if it matches a line of another profile, and offered too.
 - If nobody wants it, SoloPlay handles it as usual, so it is mostly sold. Items that were already in the stash or inventory when the game started aren't offered.
 
 **4. Reservation.** After a yes the finder keeps the item, at most 3 items and 5 runes at a time. It is neither sold nor muled. The reservation ends when
@@ -246,7 +247,8 @@ Everything is in `Core/SharingIsCaring.js`, a global object with a few hooks tha
 | `checkItem()`, `onPicked()` | `Core/PickitOverrides.js` | pick up items for others, ask about normal and superior items on the ground |
 | `collect()` | `Pickit.pickItems` in `Core/PickitOverrides.js` | go back for an item on the ground that somebody wants |
 | `townVisit()` | `Town.doChores` in `Core/TownOverrides.js` | offer new finds, serve a waiting guest |
-| `beforeSelling()` | `Town.clearInventory` in `Core/TownOverrides.js` | last chance to offer before items are sold |
+| `beforeSelling()` | `Town.clearInventory` and `Town.doChores` in `Core/TownOverrides.js` | last chance to offer before items are sold, the second time for crafted items and replaced gear |
+| `onReplaced()` | `shouldKeep` in `Core/ItemPrototypes.js` | keep replaced gear until the others were asked |
 | `keepItem()` | town, mule and `[maxquantity]` checks | true for items reserved for others |
 | `isForOthers()` | `Core/PickitOverrides.js` and `Core/TownOverrides.js` | true for items that nobody was asked about yet, they aren't reported as "Kept" |
 | `release()` | `Core/PickitOverrides.js` and `townVisit()` | give up all reservations when space is needed |

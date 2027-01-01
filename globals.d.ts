@@ -913,6 +913,7 @@ declare global {
     start(): void;
     townVisit(): void;
     beforeSelling(): void;
+    onReplaced(item: ItemUnit): void;
     keepItem(item: ItemUnit): boolean;
     isForOthers(line: string | null): boolean;
     release(): boolean;

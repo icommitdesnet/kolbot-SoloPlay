@@ -72,6 +72,8 @@ So hebt ein Barbar einen seltenen Sorc-Orb auf, einen magischen aber nicht. Char
 
 ### 3. Nachfragen
 
+**Gecraftete Items**, die der Bot nicht selbst braucht, bietet er gleich nach dem Craften an. **Abgelegte Ausrüstung** (eigene und die des Söldners) behält er, wenn sie auf eine Zeile eines anderen passt und Platz ist, und bietet sie beim selben oder nächsten Stadtbesuch an. Ein früheres Nein zur selben Sorte zählt dabei nicht.
+
 Für alles, was nicht schon am Boden angefragt wurde: Beim ersten Stadtbesuch nach dem Fund fragt der Finder alle Bots, bei denen eine Zeile passt, unidentifizierte Items erst nach dem Identifizieren. **Jeder Fund wird nur einmal angeboten.** Was schon vor dem Spiel in der Truhe oder im Inventar lag, bietet er nicht mehr an. Die Gefragten vergleichen das Item mit ihrer eigenen Ausrüstung und antworten `final`, `upgrade` oder `no`.
 
 - Er wartet höchstens eine Sekunde. **Keine Antwort zählt als Nein.**
