@@ -82,6 +82,9 @@ AutoMule.getMuleItems = function () {
     ].includes(item.classid);
   };
   
+  // the runeword system only keeps runes once it has the base, don't mule e.g. Jah and Ber before that
+  const neededRunes = SharingIsCaring.getNeededRunes();
+
   /**
    * check if wanted by any of the systems
    * @param {ItemUnit} item
@@ -92,6 +95,7 @@ AutoMule.getMuleItems = function () {
       || AutoMule.runewordIngredient(item)
       || AutoMule.utilityIngredient(item)
       || SoloWants.keepItem(item)
+      || neededRunes.has(item.gid)
       || SharingIsCaring.keepItem(item));
   };
 

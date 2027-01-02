@@ -500,12 +500,18 @@ const SharingIsCaring = (function () {
     return missing;
   };
 
-  /** @returns {Set<number>} gids of the runes we don't need ourselves */
-  const getSpareRunes = function () {
+  /**
+   * Which of our runes are for runewords we still want to make, and which we don't need for anything. What only the
+   * cube or other pickit rules use is in neither of them.
+   * @returns {{ needed: Set<number>, spare: Set<number> }} gids
+   */
+  const sortRunes = function () {
+    /** @type {Set<number>} */
+    const needed = new Set();
     /** @type {Set<number>} */
     const spare = new Set();
     const runes = getOwnRunes();
-    if (!runes.length) return spare;
+    if (!runes.length) return { needed: needed, spare: spare };
     const own = getRuneNeeds();
     /** @type {Map<number, number>} */
     const kept = new Map();
@@ -513,15 +519,19 @@ const SharingIsCaring = (function () {
     const inUse = runes.filter(item => Town.systemsKeep(item));
     inUse.concat(runes.filter(item => !inUse.includes(item))).forEach(function (item) {
       const count = kept.get(item.classid) || 0;
-      if (inUse.includes(item)) {
-        Runewords.keepItem(item) && kept.set(item.classid, count + 1);
-      } else if (count < (own.needs.get(item.classid) || 0)) {
+      if (inUse.includes(item) ? Runewords.keepItem(item) : count < (own.needs.get(item.classid) || 0)) {
         kept.set(item.classid, count + 1);
-      } else if (!own.others.some(rule => matchesRule(item, rule))) {
+        needed.add(item.gid);
+      } else if (!inUse.includes(item) && !own.others.some(rule => matchesRule(item, rule))) {
         spare.add(item.gid);
       }
     });
-    return spare;
+    return { needed: needed, spare: spare };
+  };
+
+  /** @returns {Set<number>} gids of the runes we don't need ourselves */
+  const getSpareRunes = function () {
+    return sortRunes().spare;
   };
 
   /**
@@ -1090,7 +1100,7 @@ const SharingIsCaring = (function () {
 
     /** @type {SharingReservation} */
     const entry = {
-      to: answer.from, toChar: peer.data.char, slot: answer.slot,
+      to: answer.from, toChar: peer.data.char, slot: answer.slot, value: answer.value,
       games: 0, id: "", position: "", description: "",
     };
     describe(entry, item);
@@ -1924,14 +1934,28 @@ const SharingIsCaring = (function () {
     },
 
     /**
-     * Give up all reservations because we need the space
+     * The runes our planned runewords take, even if we have no base for them yet. Works without sharing too.
+     * @returns {Set<number>} gids
+     */
+    getNeededRunes: function () {
+      return me.classic || !Config.MakeRunewords ? new Set() : sortRunes().needed;
+    },
+
+    /**
+     * Give up reservations because we need the space: upgrades first, final items only if there is nothing else left
      * @returns {boolean} true if there were any
      */
     release: function () {
       if (!reserved.size) return false;
-      log("Out of space, no longer keeping " + reserved.size + " item(s) for others");
-      reserved.clear();
-      reservations = [];
+      const gids = Array.from(reserved.keys());
+      const upgrades = gids.filter(gid => reserved.get(gid).value === "upgrade");
+      const given = upgrades.length ? upgrades : gids;
+      const names = given.map(function (gid) {
+        const entry = reserved.get(gid);
+        return getName(entry) + " for " + entry.to;
+      });
+      given.forEach(removeReservation);
+      log("Out of space, no longer keeping " + names.join(", "));
       publish();
       return true;
     },

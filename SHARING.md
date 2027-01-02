@@ -88,7 +88,7 @@ Ist der Empfänger gerade zwischen zwei Spielen, kann er nicht antworten. Der Fu
 Nach einem Ja behält der Finder das Item: Es wird weder verkauft noch gemult. Jeder Bot reserviert höchstens 3 Items und zusätzlich 5 Runen. Die Reservierung endet, wenn
 
 - es nach 3 weiteren Spielen des Finders nicht abgeholt wurde,
-- der Finder den Platz braucht oder
+- der Finder den Platz braucht (zuerst gibt er Upgrades auf, Final-Items und Runen erst, wenn das nicht reicht) oder
 - der Charakter des Empfängers ersetzt wurde.
 
 Bei Runen endet sie auch, wenn der Finder die Rune inzwischen selbst für ein Runenwort braucht oder sie nicht mehr auf der Wunschliste des Empfängers steht. Geprüft wird beim Spielstart, bei jedem Stadtbesuch und direkt vor der Übergabe.
@@ -137,7 +137,7 @@ Ein Barbar (Level 45) findet einen seltenen Orb. Bei der Sorc (Level 48) steht e
 | `Joined …, to give: …, to get: …` | der Gast ist im Spiel: was er übergibt und was er bekommt; steht auch in der Konsole des Managers |
 | `Visit to … aborted: …` | der Gast bricht ab, mit Grund, z. B. `didn't come to the stash`; steht auch in der Konsole des Managers |
 | `No longer keeping …` | Reservierung verfallen, bei Runen mit Grund: selbst gebraucht (`we need it ourselves`) oder nicht mehr gewünscht (`it isn't on its wish list anymore`) |
-| `Out of space, …` | Reservierungen wegen Platzmangel aufgegeben |
+| `Out of space, …` | diese Reservierungen wegen Platzmangel aufgegeben, Upgrades vor Final-Items |
 | `Would share …` / `Would pick up …` | nur im Modus `"log"`: wäre geteilt / aufgehoben worden |
 
 Einstellungen in `libs/SoloPlay/Settings/SharingConfig.js`:

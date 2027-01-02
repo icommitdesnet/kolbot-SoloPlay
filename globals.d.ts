@@ -822,6 +822,8 @@ declare global {
     to: string;
     toChar: string;
     slot: string;
+    /** The receiver's answer, missing in reservations of older versions */
+    value?: SharingMessage["value"];
     /** Games of the finder since it was reserved */
     games: number;
     id: string;
@@ -916,6 +918,7 @@ declare global {
     onReplaced(item: ItemUnit): void;
     keepItem(item: ItemUnit): boolean;
     isForOthers(line: string | null): boolean;
+    getNeededRunes(): Set<number>;
     release(): boolean;
     checkItem(
       item: ItemUnit, own: { result: PickitResult; line: string }

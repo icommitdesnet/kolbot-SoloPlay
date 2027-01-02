@@ -198,6 +198,7 @@ If they miss each other, the item stays reserved and they try again between late
 
 - Items on `Config.AutoMule.Force` or `Config.AutoMule.Trigger` are muled and never offered.
 - Items only wanted by your own pickit files are offered first and muled if nobody needs them.
+- Runes for runewords you still want to make are not muled, even without a base. Surplus ones are.
 - Reserved items are not muled. When both are due, muling comes first.
 
 ### Settings
