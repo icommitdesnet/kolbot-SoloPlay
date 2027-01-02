@@ -31,10 +31,14 @@
     }
   };
 
-  Config.Recipes.push([Recipe.Socket.Weapon, "giantthresher"]);
-  Config.Recipes.push([Recipe.Socket.Weapon, "greatpoleaxe"]);
-  Config.Recipes.push([Recipe.Socket.Weapon, "crypticaxe"]);
-  Config.Recipes.push([Recipe.Socket.Weapon, "thresher"]);
+  const currEquipped = Item.getMercEquipped(sdk.body.RightArm).prefixnum;
+  // any base will do for the first Insight, after that only an ethereal one is worth cubing
+  const socketRoll = currEquipped === sdk.locale.items.Insight ? Roll.Eth : Roll.All;
+
+  Config.Recipes.push([Recipe.Socket.Weapon, "giantthresher", socketRoll]);
+  Config.Recipes.push([Recipe.Socket.Weapon, "greatpoleaxe", socketRoll]);
+  Config.Recipes.push([Recipe.Socket.Weapon, "crypticaxe", socketRoll]);
+  Config.Recipes.push([Recipe.Socket.Weapon, "thresher", socketRoll]);
 
   Config.Runewords.push([Runeword.Insight, "giantthresher"]);
   Config.Runewords.push([Runeword.Insight, "greatpoleaxe"]);
@@ -54,8 +58,6 @@
     Config.Runewords.push([Runeword.Insight, "voulge"]);
   }
 
-  let currEquipped = Item.getMercEquipped(sdk.body.RightArm).prefixnum;
-  
   // if (currEquipped === sdk.locale.items.Insight) {
   //   if (Storage.Stash.UsedSpacePercent() < 75
   //     || me.haveRunes([sdk.items.runes.Ral, sdk.items.runes.Tir, sdk.items.runes.Tal, sdk.items.runes.Sol])) {

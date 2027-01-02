@@ -31,10 +31,10 @@
     Config.Recipes.push([Recipe.Rune, "Sur Rune", { condition: needSur }]);
   }
 
-  Config.Recipes.push([Recipe.Socket.Weapon, "giantthresher"]);
-  Config.Recipes.push([Recipe.Socket.Weapon, "greatpoleaxe"]);
-  Config.Recipes.push([Recipe.Socket.Weapon, "crypticaxe"]);
-  Config.Recipes.push([Recipe.Socket.Weapon, "thresher"]);
+  Config.Recipes.push([Recipe.Socket.Weapon, "giantthresher", Roll.Eth]);
+  Config.Recipes.push([Recipe.Socket.Weapon, "greatpoleaxe", Roll.Eth]);
+  Config.Recipes.push([Recipe.Socket.Weapon, "crypticaxe", Roll.Eth]);
+  Config.Recipes.push([Recipe.Socket.Weapon, "thresher", Roll.Eth]);
 
   Config.Runewords.push([Runeword.Pride, "giantthresher"]);
   Config.Runewords.push([Runeword.Pride, "greatpoleaxe"]);

@@ -25,10 +25,10 @@
     Config.Recipes.push([Recipe.Rune, "Ber Rune", { condition: needBer }]);
   }
 
-  Config.Recipes.push([Recipe.Socket.Weapon, "giantthresher"]);
-  Config.Recipes.push([Recipe.Socket.Weapon, "greatpoleaxe"]);
-  Config.Recipes.push([Recipe.Socket.Weapon, "crypticaxe"]);
-  Config.Recipes.push([Recipe.Socket.Weapon, "thresher"]);
+  Config.Recipes.push([Recipe.Socket.Weapon, "giantthresher", Roll.Eth]);
+  Config.Recipes.push([Recipe.Socket.Weapon, "greatpoleaxe", Roll.Eth]);
+  Config.Recipes.push([Recipe.Socket.Weapon, "crypticaxe", Roll.Eth]);
+  Config.Recipes.push([Recipe.Socket.Weapon, "thresher", Roll.Eth]);
 
   Config.Runewords.push([Runeword.Infinity, "giantthresher", Roll.All, 100]);
   Config.Runewords.push([Runeword.Infinity, "greatpoleaxe", Roll.All, 100]);
